@@ -11,7 +11,7 @@ static CTFontRef font(int style, float px) {
     static std::map<std::pair<int, int>, CTFontRef> made;
     auto [i, fresh] = made.try_emplace({style, (int)(px * 8)}, nullptr);
     if (fresh) {
-        static const CFStringRef names[] = {CFSTR("TimesNewRomanPSMT"), CFSTR("TimesNewRomanPS-BoldMT"), CFSTR("TimesNewRomanPS-ItalicMT"), CFSTR("Cochin-Bold"), CFSTR("Verdana"), CFSTR("AvenirNext-Medium"), CFSTR("AvenirNext-DemiBold")};
+        static const CFStringRef names[] = {CFSTR("TimesNewRomanPSMT"), CFSTR("TimesNewRomanPS-BoldMT"), CFSTR("TimesNewRomanPS-ItalicMT"), CFSTR("Cochin-Bold"), CFSTR("Verdana")};
         i->second = CTFontCreateWithName(names[style], px, nullptr);
     }
     return i->second;

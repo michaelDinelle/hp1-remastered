@@ -171,7 +171,6 @@ void malfoid_tick() { // before every picture
 }
 
 // Whoever plays him, turning before the camera: for the options.
-float stage_x = .5f; // where in the picture, from the left
 void malfoid_stage(bool on, bool titled) {
     static u32 figure, level;
     static bool ours;
@@ -209,9 +208,9 @@ void malfoid_stage(bool on, bool titled) {
     float dt = SDL_min(float(now - then), .1f);
     if (frame == last) frame = fmodf(frame + real(figure, "AnimRate") * dt, 1);
     last = frame, then = now;
-    float yaw = view.turn[1] * (float)M_PI / 32768, up = view.turn[0] * (float)M_PI / 32768, far = HP == 1 ? 104 : 66, side = far * tanf(last_angle * (float)M_PI / 360) * (2 * stage_x - 1);
+    float yaw = view.turn[1] * (float)M_PI / 32768, up = view.turn[0] * (float)M_PI / 32768, far = 66;
     f32a p[3];
-    p[0] = view.at[0] + far * cosf(up) * cosf(yaw) - side * sinf(yaw), p[1] = view.at[1] + far * cosf(up) * sinf(yaw) + side * cosf(yaw), p[2] = view.at[2] + far * sinf(up) - (HP == 1 ? 46 : 66); // its feet; the camera looks at the tie
+    p[0] = view.at[0] + far * cosf(up) * cosf(yaw), p[1] = view.at[1] + far * cosf(up) * sinf(yaw), p[2] = view.at[2] + far * sinf(up) - 66; // its feet; the camera looks at the tie
     guest_call(export_addr("Engine", "?FarMoveActor@ULevel@@UAEHPAVAActor@@VFVector@@HH@Z"), {figure, *(u32 *)&p[0], *(u32 *)&p[1], *(u32 *)&p[2], 0, 1}, here);
     M32(var(figure, "Rotation") + 4) = view.turn[1] + 32768 + (int)(fmod(now, 7) / 7 * 65536);
 }

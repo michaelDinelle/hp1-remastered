@@ -10,7 +10,7 @@ extern GLuint canvas, canvas_color;
 GLuint picture_of(u32 texture, int &w, int &h); // render.cpp
 GLuint living_picture_of(u32 texture);
 
-static GLuint program, vao, vbo, u_mode, u_box, u_room, blur_fbo, blur_tex[2];
+static GLuint program, vao, vbo, u_mode, blur_fbo, blur_tex[2];
 struct Corner {
     float x, y, u, v;
     u32 c;
@@ -27,7 +27,7 @@ static void start() {
     program = glCreateProgram();
     glAttachShader(program, shader(GL_VERTEX_SHADER, GLSL R"(layout(location=0) in vec4 a; layout(location=1) in vec4 c; out vec2 uv; out vec4 color;
 void main() { gl_Position = vec4(a.xy, 0, 1); uv = a.zw; color = c.abgr; })"));
-    glAttachShader(program, shader(GL_FRAGMENT_SHADER, GLSL R"(uniform sampler2D t; uniform int mode; uniform vec2 dir; uniform vec4 box, room; in vec2 uv; in vec4 color; out vec4 o;
+    glAttachShader(program, shader(GL_FRAGMENT_SHADER, GLSL R"(uniform sampler2D t; uniform int mode; uniform vec2 dir; in vec2 uv; in vec4 color; out vec4 o;
 void main() {
     if (mode == 1) { // blur along dir
         const float w[5] = float[](.227, .195, .122, .054, .016);
@@ -35,21 +35,12 @@ void main() {
         for (int i = 1; i < 5; i++) o += (texture(t, uv + dir * float(i)) + texture(t, uv - dir * float(i))) * w[i];
         return;
     }
-    if (mode > 2) { // 3: a box with round corners, box = its size, the radius, the thickness of its line; 4: glass, room = the window
-        vec2 p = abs((uv - .5) * box.xy) - box.xy * .5 + box.z;
-        float d = length(max(p, 0.)) + min(max(p.x, p.y), 0.) - box.z, a = clamp(.5 - d, 0., 1.);
-        if (box.w > 0.) a *= clamp(.5 + d + box.w, 0., 1.);
-        o = color;
-        if (mode == 4) o = vec4(mix(texture(t, (gl_FragCoord.xy - room.xy) / room.zw).rgb, color.rgb, color.a), a);
-        else o.a *= a;
-        return;
-    }
     o = texture(t, uv) * color;
     if (mode == 2) o = vec4(pow(o.rgb, vec3(dir.x)), 1);
 })"));
     glLinkProgram(program), glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "t"), 0);
-    u_mode = glGetUniformLocation(program, "mode"), u_box = glGetUniformLocation(program, "box"), u_room = glGetUniformLocation(program, "room");
+    u_mode = glGetUniformLocation(program, "mode");
     glGenVertexArrays(1, &vao), glBindVertexArray(vao), glGenBuffers(1, &vbo), glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glEnableVertexAttribArray(0), glVertexAttribPointer(0, 4, GL_FLOAT, 0, sizeof(Corner), nullptr);
     glEnableVertexAttribArray(1), glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, 1, sizeof(Corner), (void *)16);
@@ -214,7 +205,7 @@ void ui_clip(float x, float y, float w, float h) {
     glEnable(GL_SCISSOR_TEST), glScissor(onto.x + (int)(x * k), onto.y + (int)((480 - y - h) * k), (int)(w * k), (int)(h * k));
 }
 static GLuint small_fbo, small_world;
-static void keep_world() { // before anything is drawn over it
+void ui_keep() { // before anything is drawn over it
     int w = SDL_max(1, SDL_min(canvas_w, 960)), h = SDL_max(1, w * canvas_h / canvas_w);
     static int sw, sh;
     if (!small_fbo) glGenFramebuffers(1, &small_fbo), glGenTextures(1, &small_world);
@@ -231,8 +222,9 @@ static void keep_world() { // before anything is drawn over it
     ui_begin();
 }
 void ui_world(float x, float y, float w, float h, float u0, float v0, float u1, float v1) { quad(small_world, x, y, w, h, u0, 1 - v0, u1, 1 - v1, ~0u, ~0u); }
-void ui_focus() {
-    keep_world();
+void ui_blur(float k) {
+    ui_keep();
+    if (k <= 0) return;
     int w = canvas_w / 4, h = canvas_h / 4;
     static int bw, bh;
     if (!blur_fbo) glGenFramebuffers(1, &blur_fbo), glGenTextures(2, blur_tex);
@@ -250,18 +242,6 @@ void ui_focus() {
         quad(i ? blur_tex[!(i & 1)] : canvas_color, 0, 0, width, 480, 0, 1, 1, 0, ~0u, ~0u);
     }
     ui_begin();
-}
-static void box(int mode, float x, float y, float w, float h, float r, Color c, float line) {
-    float k = onto.h / 480.f;
-    glUniform1i(u_mode, mode), glUniform4f(u_box, w * k, h * k, SDL_min(r, SDL_min(w, h) / 2) * k, line * k), glUniform4f(u_room, onto.x, onto.y, onto.w, onto.h);
-    quad(mode == 4 ? blur_tex[1] : 0, x, y, w, h, 0, 0, 1, 1, c, c);
-    glUniform1i(u_mode, 0);
-}
-void ui_round(float x, float y, float w, float h, float r, Color c, float line) { box(3, x, y, w, h, r, c, line); }
-void ui_glass(float x, float y, float w, float h, float r, Color c) { box(4, x, y, w, h, r, c, 0); }
-void ui_blur(float k) {
-    ui_focus();
-    if (k <= 0) return;
     Color c = 0xb0b0c000 | (u32)(k * 255);
     quad(blur_tex[1], 0, 0, width, 480, 0, 1, 1, 0, c, c);
 }

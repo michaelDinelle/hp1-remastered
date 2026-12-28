@@ -9,6 +9,7 @@ from PIL import Image, ImageFilter
 from uc import Package, Reader, properties
 
 game, out = map(pathlib.Path, sys.argv[1:3])
+FRAME = 27  # how wide the wood of the golden frame is, of 252: src/menu.cpp cuts it there, too
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -111,22 +112,87 @@ at = np.interp(np.arange(W * 3 // 2) / 1.5, [0, 118, 272, 588, 742, 860], [0, 11
 c = bigger(c, 960, 720)
 save('page-quidditch.png', c[:, np.clip((at * 1.5).round().astype(int), 0, 959)], np.ones((720, W * 3 // 2)))
 
-# --- the title: its letters and their light, taken off the clouds ---
+# --- the title: golden letters from the logo it has on black, and the second line from its British title ---
+logo = pictures('HP_Logo.utx')
+big = np.zeros((512, 512, 3))
+for n, (oy, ox) in (('hplogo01', (0, 0)), ('hplogo02', (0, 256))):
+    c, _ = logo[n]()
+    big[oy:oy + 256, ox:ox + 256] = c
+top = big[96:256]
+top[:, 252:256] = top[:, 248:252]  # a seam between the pieces
 art = pictures('MenuArt.utx')
-rgb, _ = page(art, 'MoonTitle')
-for i in (1, 2):
-    c, s = art[f'logo{i}']()
-    x = 74 + 256 * (i - 1)
-    h = min(len(c), 480 - 243)
-    rgb[243:243 + h, x:x + 256] = np.where(s[:h, :, None], c[:h], rgb[243:243 + h, x:x + 256])
-gold = np.clip((np.minimum(rgb[..., 0], rgb[..., 1] * 1.35) - rgb[..., 2] * 1.02 - 8) / 30, 0, 1)
-body = np.clip(blur(gold, 2.2) * 2.6 - .5, 0, 1)  # the dark lines inside the letters belong to them
-lum = rgb @ [.3, .5, .2]
-sky = np.clip(lum - 62, 0, 255) / 150
-sky[np.hypot(xx - 317, yy - 65) < 74] *= 0
-sky[(yy < 60) | (yy > 350)] = 0
-shine = np.clip(blur(sky * (body < .5), 1.6), 0, 1) ** 1.1 * np.clip((yy - 60) / 50, 0, 1)
-a = np.maximum(body, shine * .8 * np.clip(np.minimum(xx - 10, 629 - xx) / 60, 0, 1))
-c = np.where(body[..., None] > shine[..., None], rgb, np.array([255, 236, 200.]))
-x0, y0, x1, y1 = 10, 60, 630, 362
-save('title.png', bigger(c[y0:y1, x0:x1], (x1 - x0) * 2, (y1 - y0) * 2), bigger(a[y0:y1, x0:x1], (x1 - x0) * 2, (y1 - y0) * 2))
+line = np.concatenate([art['logo1']()[0], art['logo2']()[0]], 1)[:112]
+gold = np.clip((np.minimum(line[..., 0], line[..., 1] * 1.35) - line[..., 2] * 1.02 - 8) / 30, 0, 1)
+keep = np.zeros_like(gold, bool)  # above it hang the feet of the great letters
+keep[11:, 140:246], keep[24:, 240:300], keep[36:, 122:] = True, True, True
+gold = gold * keep
+line = np.where((line[..., 2] > line[..., 0] * .55)[..., None], line.mean(2, keepdims=True) * [1, .72, .34], line)  # no violet sky in their shadows
+
+
+def letters(c, a):  # three times as fine, and firm at the edges
+    h, w = a.shape
+    a = bigger(a, w * 3, h * 3)
+    return bigger(c, w * 3, h * 3), np.clip((blur(a, 1.2) - .5) * 3 + .5, 0, 1)
+
+
+c1, a1 = letters(top, np.clip((top.max(2) - 34) / 50, 0, 1))
+c2, a2 = letters(line, np.clip(blur(gold, .8) * 1.6 - .2, 0, 1))
+sheet, alpha = np.zeros((c1.shape[0] + 260, 1536, 3)), np.zeros((c1.shape[0] + 260, 1536))
+sheet[:c1.shape[0]], alpha[:a1.shape[0]] = c1, a1
+at = a1.shape[0] - 96
+part = slice(at, at + a2.shape[0])
+new = a2[..., None]
+sheet[part] = sheet[part] * (1 - new) + c2 * new
+alpha[part] = np.maximum(alpha[part], a2)
+dark = np.clip(blur(alpha, 9) * 1.5, 0, 1) * .8  # their shadow on whatever is behind
+save('title.png', sheet * alpha[..., None] / np.maximum(np.maximum(alpha, dark), 1e-3)[..., None], np.maximum(alpha, dark))
+
+
+# --- the wall our pages hang on: Hogwarts' own stone by night, with its crest cut into it ---
+def find(name):  # wherever it is
+    for f in sorted(game.glob('Textures/*')):
+        try:
+            t = pictures(f.name)
+        except Exception:
+            continue
+        if name.lower() in t:
+            return t[name.lower()]()
+    raise SystemExit(f'no picture {name}')
+
+
+W2, H2 = 1720, 960
+stone, _ = find('Moviestone1')
+stone = bigger(stone, 640, 640)
+wall = np.tile(stone, (2, 3, 1))[:H2, :W2]
+high = wall.mean(2)
+crest, hole = find('Hogwarts256')
+red = (crest[..., 0] > 200) & (crest[..., 1] < 40) & (crest[..., 2] < 40)
+form = bigger(np.where(red, 0, crest @ [.4, .45, .15]), 900, 900)
+solid = np.clip(blur(bigger((~red).astype(float), 900, 900), 3), 0, 1)
+form = blur(form, 2.2)
+gy, gx = np.gradient(form)
+cut = np.clip((-gx * .8 - gy) * 9, -95, 120)  # light from above at the left
+relief, there = np.zeros((H2, W2)), np.zeros((H2, W2))
+oy, ox = 40, W2 - 960
+relief[oy:oy + 900, ox:ox + 900], there[oy:oy + 900, ox:ox + 900] = cut * solid, solid
+warm = np.array([1.0, .80, .56])
+night = (blur(wall, 1) * .5 + wall * .5) / 255
+night = night.mean(2, keepdims=True) * warm * .75 + night * .25
+yy, xx = np.mgrid[0:H2, 0:W2]
+fall = .30 + .34 * np.exp(-(((xx - W2 * .5) / 1100) ** 2 + ((yy - 120) / 620) ** 2))
+o = night * fall[..., None] * (1 - .22 * there[..., None]) * 255 + relief[..., None] * warm * .30
+o += rng.normal(size=(H2, W2, 1)) * 1.6
+save('wall.png', o * .62, np.ones((H2, W2)))
+
+# --- a golden frame, as the portraits in its corridors have ---
+c, _ = find('mirrorframe')
+c = c[2:254, 2:254]
+h, w = c.shape[:2]
+yy, xx = np.mgrid[0:h, 0:w]
+edge = np.minimum(np.minimum(yy, h - 1 - yy), np.minimum(xx, w - 1 - xx))
+c = bigger(c, w * 3, h * 3)
+soft = blur(c, 2.4)
+c = np.clip(c + (c - soft) * 1.1, 0, 255)
+lum = c.mean(2, keepdims=True) / 255
+c = np.clip(np.array([255, 204, 108]) * lum ** .9 * 1.55 * .75 + c * .5, 0, 255)
+save('frame.png', c, np.clip((FRAME * 3 - bigger(edge.astype(float), w * 3, h * 3) * 3) / 3 + .5, 0, 1))

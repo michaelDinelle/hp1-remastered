@@ -569,8 +569,11 @@ void launch(const std::string &command_line) {
         guest_call(tick, {bits}, engine);
         film_sound();
         guest_call(rate, {}, engine);
-        if (double most = fpop(cur); most > 0 && !filming())
-            if (s64 left = (s64)(last + 1e9 / most) - (s64)now_ns(); left > 0) {
+        extern bool hidden;
+        static double beat = getenv("COS_BEAT") ? atof(getenv("COS_BEAT")) : 0; // for tests
+        double most = fpop(cur), limit = beat ? beat : hidden ? 120 : 190; // the engine takes less than 5 ms for 5 ms: beyond 200 pictures a second everything would hurry
+        if (!filming() && !skipping())
+            if (s64 left = (s64)(last + 1e9 / (most > 0 ? SDL_min(most, limit) : limit)) - (s64)now_ns(); left > 0) {
                 Unlocked u;
                 SDL_DelayPrecise(left);
             }

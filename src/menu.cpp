@@ -1258,6 +1258,20 @@ static void draw_chapter(bool dark) {
     ui_rect(x, 364, SDL_min(1.f, .3f + t * .8f) * 150, 1.5f, 0xf0c56a00 | o);
     words_at(task, 13, x + 1, 385, 420, 0xf8f3e900 | (u32)(a * 200));
 }
+static void draw_tip() {
+    extern std::string tip;
+    static std::string last;
+    static float shown;
+    if (!tip.empty()) last = tip;
+    shown += ((tip.empty() ? 0 : 1) - shown) * (1 - expf(-step_seconds * 10));
+    tip.clear();
+    if (shown < .02f || last.empty()) return;
+    float size = 14.5f, w = text_width(last, size, SANS_BOLD) + 46, h = 32, x = (width - w) / 2, y = 18 - 14 * (1 - shown);
+    u32 o = (u32)(shown * 255);
+    ui_round(x, y, w, h, 16, 0x0d0b0e00 | o * 200 / 255), ui_round(x, y, w, h, 16, 0xffffff00 | o * 60 / 255, .8f);
+    ui_round(x + 14, y + h / 2 - 3.5f, 7, 7, 3.5f, 0xf0c56a00 | o);
+    ui_text(last, size, x + 29, y + 21, LEFT, 0xf8f3e900 | o, 0, SANS_BOLD);
+}
 static bool modern_draw(float in) {
     if constexpr (!MODERN) return false;
     if (paged()) scroll += (wish - scroll) * (1 - expf(-step_seconds * 16));
@@ -1280,7 +1294,7 @@ void menu_draw() {
     if (page == NONE) {
         ui_begin();
         draw_skip();
-        if constexpr (HP == 1) if (!game_menu_open() && !skipping()) draw_chapter(false);
+        if constexpr (HP == 1) if (!game_menu_open() && !skipping()) draw_chapter(false), draw_tip();
         scene_words();
         if constexpr (HP == 1) story_hints();
         aim_frame(), aim_draw();

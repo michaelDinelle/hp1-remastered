@@ -94,7 +94,47 @@ void first_skip() {
     if (flag(hud(), "bCutSceneMode")) set_flag(console(), "bFastForwardMode", true);
 }
 
+// The game's hints name the keys of 2001. These say the same for what is in the player's hands: keyboard, controller, glass.
+static const char *const HINTS[][4] = {
+    {"ingame_help_01", "Press Space to jump", "Press A to jump", "Tap the arrow to jump"},
+    {"ingame_help_03", "Press Space to jump", "Press A to jump", "Tap the arrow to jump"},
+    {"ingame_help_04", "", "", ""}, // jumping by itself was never finished
+    {"ingame_help_05", "Click to throw the Wizard Cracker", "Press X to throw the Wizard Cracker", "Tap the wand to throw the Wizard Cracker"},
+    {"ingame_help_08", "Esc and Folio Magi show your Wizard Cards", "Menu and Folio Magi show your Wizard Cards", "The book at the top shows your Wizard Cards"},
+    {"ingame_help_09", "Esc shows the House Cup", "Menu shows the House Cup", "The book at the top shows the House Cup"},
+    {"ingame_help_10", "Hold the left button, look at it, and let go to cast", "Hold X, look at it, and let go to cast", "Tap the wand to cast, or tap the thing itself"},
+    {"ingame_help_12", "Hold the left button, look at it, and let go to cast", "Hold X, look at it, and let go to cast", "Tap the wand to cast, or tap the thing itself"},
+    {"ingame_help_13", "Hold the left button to play the flute", "Hold X to play the flute", "Hold the wand to play the flute"},
+    {"ingame_help_15", "Hold the left button to play the flute", "Hold X to play the flute", "Hold the wand to play the flute"},
+    {"ingame_help_16", "Options can turn the broom's controls round", "Options can turn the broom's controls round", "Options can turn the broom's controls round"},
+    {"ingame_help_17", "Space flies faster, Shift slower", "A flies faster, X slower", "Hold the arrows to fly faster, the bars to slow down"},
+    {"ingame_help_18", "Hold Space to fly faster", "Hold A to fly faster", "Hold the arrows to fly faster"},
+    {"ingame_help_19", "Hold Shift to slow down", "Hold X to slow down", "Hold the bars to slow down"},
+    {"ingame_help_21", "Options can turn the broom's controls round", "Options can turn the broom's controls round", "Options can turn the broom's controls round"},
+    {"ingame_help_22", "Choose a square with A and D", "Choose a square with the left stick", "Choose a square with the stick"},
+    {"ingame_help_23", "Press W to move there", "Push the stick up to move there", "Push the stick up to move there"},
+    {"ingame_help_25", "Move the marker with W A S D", "Move the marker with the left stick", "Move the marker with the stick"},
+    {"ingame_help_26", "Press Space to choose", "Press A to choose", "Tap the arrow to choose"},
+    {"ingame_help_27", "Press Space to choose", "Press A to choose", "Tap the arrow to choose"},
+    {"catch_snitch_text_01", "Press Space to catch the Snitch!", "Press A to catch the Snitch!", "Tap the arrows to catch the Snitch!"},
+    {"catch_snitch_text_02", "Press Space to catch the Snitch!", "Press A to catch the Snitch!", "Tap the arrows to catch the Snitch!"},
+    {"hit_malfoy_text", "Press Space to bump Malfoy!", "Press A to bump Malfoy!", "Tap the arrows to bump Malfoy!"},
+    {"flying_key_text_01", "Press Space to catch the key!", "Press A to catch the key!", "Tap the arrows to catch the key!"},
+    {"flying_key_text_02", "Press Space to catch the key!", "Press A to catch the key!", "Tap the arrows to catch the key!"}};
+std::string tip; // what the game wants to say in this picture: menu.cpp writes it
+static std::string for_these_hands(const std::string &t) {
+    static std::map<std::string, const char *const *> known;
+    if (known.empty())
+        for (auto &h : HINTS) known[game_text("Pickup", h[0])] = h;
+    auto i = known.find(t);
+    return i == known.end() ? t : i->second[touch ? 3 : pad_used() ? 2 : 1];
+}
+
 void init_first() {
+    hook("Draw", "baseWarning", [](Call &k) {
+        no_flat(!old_look), k.go(), no_flat(false);
+        if (!old_look) tip = for_these_hands(text(k.self, "DisplayText"));
+    });
     // The menu book and the letters are made for 640 x 480: they get that much canvas, in the middle.
     hook("RenderUWindow", "HPConsole", in_the_middle);
     hook("ScaleAndDraw", "FEBook", [](Call &k) {

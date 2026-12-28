@@ -1,5 +1,6 @@
 #include "touch.h"
 #include "aim.h"
+#include "first.h"
 #include "menu.h"
 #include "script.h"
 #include "ui.h"
@@ -71,7 +72,8 @@ void touch_event(const SDL_Event &e) {
         if (i != fingers.end()) return;
         int role = LOOK;
         auto taken = [&](int r) { return std::any_of(fingers.begin(), fingers.end(), [&](const Finger &f) { return f.role == r; }); };
-        if (in_menu()) {
+        if (HP == 1 && story_open()) role = IDLE, x > skip.x - 14 && y < skip.y + skip.h + 16 ? tap_key(27) : tap_key(13);
+        else if (in_menu()) {
             role = POINT, play_point(x, y);
         } else if (scene_on()) {
             role = IDLE;
@@ -168,8 +170,8 @@ void touch_room(float &above, float &below) {
 }
 void touch_draw() {
     if (!touch) return;
-    if (scene_on()) {
-        if (SDL_GetTicks() < skip_until && !in_menu() && !skipping()) {
+    if (bool reads = HP == 1 && story_open(); reads || scene_on()) {
+        if (reads || (SDL_GetTicks() < skip_until && !in_menu() && !skipping())) {
             ui_frame(skip.x, skip.y, skip.w, skip.h, .92f);
             ui_text("Skip \u203a", 15, skip.x + skip.w / 2, skip.y + 20, CENTER, 0xffe9a8ff, 0xe0962aff, BOLD);
         }

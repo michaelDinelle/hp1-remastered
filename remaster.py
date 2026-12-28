@@ -315,16 +315,17 @@ def link_mac(built):
 # --- pictures ---
 def draw(py):
     malfoid = GAME / 'System/Malfoid.u'
-    if newer(ART / 'done', *ROOT.rglob('art/*'), ROOT / 'tools/icon.py', ROOT / 'tools/doll.py') and malfoid.exists():
+    if newer(ART / 'done', *ROOT.rglob('art/*'), *(ROOT / f'tools/{t}.py' for t in ('icon', 'doll', 'skin'))) and malfoid.exists():
         return
     with step('Drawing the new pictures'):
         shutil.rmtree(ART, ignore_errors=True)
         shutil.copytree(ROOT / 'art', ART, ignore=shutil.ignore_patterns('malfoid*'))
         with ThreadPoolExecutor() as side:
             doll = side.submit(run, py, ROOT / 'tools/doll.py', ROOT / 'art/malfoid', GAME, malfoid) if game.ICON else side.submit(int)
+            skin = side.submit(run, py, ROOT / 'tools/skin.py', GAME, ART) if game.SKIN else side.submit(int)
             if game.ICON:
                 run(py, ROOT / 'tools/icon.py', GAME, ART / 'icon.png')
-            doll.result()
+            doll.result(), skin.result()
         (ART / 'done').touch()
 
 

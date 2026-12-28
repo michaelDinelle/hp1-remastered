@@ -82,6 +82,14 @@ void first_view(u32 at, u32 turn) {
     }
     was = free, level = obj(h, "XLevel");
 }
+static u32 story() {
+    u32 p = HP == 1 && flag(book(), "bIsOpen") ? obj(book(), "curPage") : 0;
+    return p && is_a(p, "FEStoryBookPage") ? p : 0;
+}
+bool story_open() { return story(); }
+void story_next(bool all) {
+    for (int i = 0; i < (all ? 40 : 1) && story(); i++) run(story(), "GotoNextPage"); // page by page: some of them give something
+}
 void first_skip() {
     if (flag(hud(), "bCutSceneMode")) set_flag(console(), "bFastForwardMode", true);
 }
@@ -153,7 +161,9 @@ void init_first() {
     for (auto [f, c] : {std::pair{"DrawHudItems", "HPHud"}, {"DrawHealth", "HPHud"}, {"DrawCountdown", "HPHud"}, {"DrawEnemyHealth", "HPHud"}})
         hook(f, c, [](Call &k) { // clear of notches and round corners
             bool was = in_corner;
-            in_corner = true, k.go(), in_corner = was;
+            in_corner = true, no_flat(flag(console(), "bNoDrawWorld")); // not alone on a black screen
+            k.go();
+            in_corner = was, no_flat(false);
         });
     hook("Paint", "baseHudItem", [](Call &k) { // they slid a fifth of the way with every picture: that was at 30 a second
         static std::map<u32, float> last;

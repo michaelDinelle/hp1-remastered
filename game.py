@@ -20,3 +20,4 @@ LIBRARIES = {
 FIRE_LOOPS = 0x15780  # Fire's inner loops lie among its data from here on, because they rewrite themselves while they run
 KNOWN = '95f74ecf6fb281729189340c77b7dcd7f800b79c28031906935c369d77ccabf8'  # the checksum of those libraries in the edition that is understood
 ICON = None
+SKIN = True  # our menus are made of its parchment: tools/skin.py

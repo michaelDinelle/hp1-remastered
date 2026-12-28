@@ -173,6 +173,16 @@ std::vector<std::string> wrap(const std::string &s, float size, float w, int sty
     return o;
 }
 void ui_frame(float x, float y, float w, float h, float alpha, bool blue) {
+    if constexpr (HP == 1) { // a sheet of parchment: its torn edges keep their size, what is between them gives way
+        extern const Picture &our_picture(const char *);
+        const Picture &p = our_picture("sheet.png");
+        if (!p.id) return;
+        float k = SDL_min(1.f, h / 300), side = 92, c0 = side * 2 / p.w, r0 = side * 2 / p.h, m = SDL_min(side * k, SDL_min(w, h) / 2.2f);
+        float dx[] = {x, x + m, x + w - m, x + w}, dy[] = {y, y + m, y + h - m, y + h}, u[] = {0, c0, 1 - c0, 1}, v[] = {0, r0, 1 - r0, 1};
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++) ui_picture(p, dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j], 0xffffff00 | (u32)(alpha * 255), u[i], v[j], u[i + 1], v[j + 1]);
+        return;
+    }
     // HP2confirmload: a wooden frame of 244 x 124 with the night sky inside
     const Picture &p = picture("HP2_Menu.Icons.HP2confirmload");
     Color c = 0xffffff00 | (u32)(alpha * 255);

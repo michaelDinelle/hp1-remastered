@@ -301,7 +301,7 @@ static bool letters_for(u32 info) {
             u8 v = M8(data + k);
             px[k] = v ? M32(pal + 4 * v) | 0xff000000 : 0;
         }
-        if (!sharpen_page(px, w, h, i * per, cells, 4, strcasestr(name.c_str(), "tahoma"), fine)) return false;
+        if (!sharpen_page(px, w, h, i * per, cells, 4, HP == 2 && strcasestr(name.c_str(), "tahoma"), fine)) return false;
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w * 4, h * 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, fine.data());
         glGenerateMipmap(GL_TEXTURE_2D);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 3);
@@ -763,10 +763,36 @@ static void quad(u32 frame, float x, float y, float w, float h, float z, u32 c, 
     }
     batch.insert(batch.end(), {q[0], q[1], q[2], q[0], q[2], q[3]});
 }
+void flat(float x, float y, float w, float h, u32 color);
+// The first game's pages come in six pieces for 640 x 480. tools/skin.py has painted them as wide as the screen: with the
+// first piece comes the whole page, with the others nothing.
+static bool wide_page(u32 frame, u32 info, float z) {
+    static const char *pages[][2] = {{"HPStoryTextureBackground", "page-story.png"}, {"HPLevelInfoBackground", "page-level.png"}, {"FEReportBackTexture", "page-report.png"},
+                                     {"FEFolioBackTexture", "page-folio.png"}, {"FEFolioHarryTexture", "page-harry.png"}, {"FEQuidBackTexture", "page-quidditch.png"}, {"FEBookTexture", nullptr}};
+    static std::unordered_map<u32, int> known; // by name. 0: none of them; else page and piece
+    if (width <= 640 || old_look) return false;
+    auto [i, fresh] = known.try_emplace(M32(M32(info) + 0x20), 0);
+    if (fresh)
+        for (int p = 0; p < (int)SDL_arraysize(pages); p++)
+            if (std::string n = name_of(M32(info)); !strncasecmp(n.c_str(), pages[p][0], strlen(pages[p][0]))) i->second = p * 10 + atoi(n.c_str() + strlen(pages[p][0]));
+    if (!i->second) return false;
+    const char *file = pages[i->second / 10][1];
+    if (i->second % 10 != 1) return true;
+    extern const Picture &our_picture(const char *);
+    if (!file) return flat(0, 0, width, 480, 0xff060304), true; // the open book, under the story's sheet
+    State s;
+    s.tex[0] = our_picture(file).id, s.flags = 0;
+    if (!s.tex[0]) return false;
+    use(s);
+    const float side = 60, from[] = {0, 110 + side, 750 - side, 860}, to[] = {0, (width - 640) / 2 + side, (width + 640) / 2 - side, (float)width}; // what the page shows is not stretched
+    for (int k = 0; k < 3; k++) quad(frame, to[k], 0, to[k + 1] - to[k], 480, z, ~0u, from[k] / 860, 0, (from[k + 1] - from[k]) / 860, 1);
+    return true;
+}
 REPLACE(ren_DrawTile, (u32 o, u32 frame, u32 info, float x, float y, float xl, float yl, float u, float v, float ul, float vl, u32 span,
                        float z, Plane color, Plane fog, u32 flags) {
     if (tiles_off() || blind) return;
     if (z <= 1.01f && !near_things.empty()) draw_near(); // now comes what is flat on the screen
+    if (HP == 1 && wide_page(frame, info, z)) return;
     y += nudge_y;
     if (in_corner) x += x + xl / 2 < width * .4f ? inset_left : x + xl / 2 > width * .6f ? -inset_right : 0;
     float real_x = x + shift_x, real_xl = xl;

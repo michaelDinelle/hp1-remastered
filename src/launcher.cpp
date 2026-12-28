@@ -307,6 +307,15 @@ static Ini *ini(u32 o, u32 name, bool make = false) {
     }
     return &i->second;
 }
+std::string game_text(const char *file, const std::string &key) { // what the game says in its own language: HPMenu.int, [text]
+    static std::map<std::string, Ini> known;
+    auto [i, fresh] = known.try_emplace(file);
+    if (std::vector<u8> d; fresh && read_file(host_path(std::string("C:\\cos\\System\\") + file + ".int"), d)) parse(i->second, d);
+    for (auto &[name, s] : i->second.sections)
+        for (auto &[k, v] : s)
+            if (same(k, key)) return v;
+    return "";
+}
 static Section *section(Ini *f, const std::string &name, bool make = false) {
     if (!f) return nullptr;
     for (auto &s : f->sections)
@@ -498,7 +507,7 @@ float step_seconds = 1 / 60.f;
 static float even(float real) {
     static float usual, owed;
     if (filming()) return real;
-    if (skipping()) return HP == 1 ? 1 / 30.f : real; // it has no other hurry
+    if (skipping()) return HP == 1 ? 1 / 20.f : real; // it has no other hurry
     if (real > .07f || usual == 0) return usual = SDL_min(real, 1 / 60.f), owed = 0, real; // a level was loading
     usual += (real - usual) * .06f, owed += real - usual;
     float back = SDL_clamp(owed * .08f, usual * -.12f, usual * .12f);

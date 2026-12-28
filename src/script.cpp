@@ -79,6 +79,17 @@ u32 find_object(const char *cls, const char *name) {
     });
     return r;
 }
+u32 load_object(const char *cls, const char *name) {
+    static u32 load = core("?StaticLoadObject@UObject@@SAPAV1@PAVUClass@@PAV1@PBG2KPAVUPackageMap@@@Z"), root = core("?AddToRoot@UObject@@QAEXXZ");
+    static std::map<std::string, u32> known;
+    auto [i, fresh] = known.try_emplace(std::string(cls) + " " + name);
+    if (!fresh) return i->second;
+    u32 n = gwide(name);
+    i->second = guest_call(load, {find_object("Class", cls), 0, n, 0, 2 /* silently */, 0});
+    gfree(n);
+    if (i->second) guest_call(root, {}, i->second); // or it is thrown away with the level
+    return i->second;
+}
 u32 fname(const char *n) {
     static std::map<std::string, u32> made;
     auto [i, fresh] = made.try_emplace(n, 0);

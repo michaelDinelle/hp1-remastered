@@ -22,6 +22,7 @@ void set_flag(u32 object, const char *name, bool on);
 std::string text(u32 object, const char *name);
 void put_string(u32 to, const std::string &s); // into one of the engine's strings
 u32 find_object(const char *cls, const char *name);
+u32 load_object(const char *cls, const char *name); // "Sound", "HPSounds.menu_sfx.GUI_Esc_Click3": from its file if need be, and kept
 void each_object(const std::function<void(u32)> &f);
 struct Value {
     const char *name;

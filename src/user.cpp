@@ -192,6 +192,7 @@ void tap_key(int v) { key(v, true), soon.push_back({now_ns() + 90000000, 1000 + 
 // The game's own menus know only the mouse: arrows carry its pointer to the next button that way, Enter presses.
 static bool in_book(int v, bool on) {
     if (menu_open() || !game_menu_open()) return false;
+    if (HP == 1 && story_open() && (v == 13 || v == 32 || v == 27 || v == 39 || v == 'D')) return on ? story_next(v == 27), true : true;
     static const int ways[][3] = {{38, 0, -1}, {40, 0, 1}, {37, -1, 0}, {39, 1, 0}, {'W', 0, -1}, {'S', 0, 1}, {'A', -1, 0}, {'D', 1, 0}};
     if (v == 13 || v == 32) return on ? press_for_a_moment(0), true : true;
     for (auto &w : ways) {
@@ -264,6 +265,10 @@ static void button(int which, bool on) { // 0 left, 1 right, 2 middle
         if (which == 0) menu_click(on);
         if (which == 1 && on) menu_press(M_BACK);
         if (on || !down[g[which]]) return;
+    }
+    if (HP == 1 && story_open()) {
+        if (on && which == 0) story_next(false);
+        return;
     }
     static const int v[] = {1, 2, 4}, m[] = {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN};
     down[v[which]] = on;
@@ -391,6 +396,12 @@ static void script() {
         else if (!strcmp(c, "aim")) { // what a spell could hit: from here, or "aim all" in this level
             void aim_report(), aim_all();
             *a ? aim_all() : aim_report();
+        }
+        else if (!strcmp(c, "show")) { // show console bNoDrawWorld: a variable, as a number, a yes or no, and a word
+            char who[64] = {}, what[64] = {};
+            sscanf(a, "%63s %63s", who, what);
+            u32 h = player(), o = !strcmp(who, "console") ? ::console() : !strcmp(who, "book") ? book() : !strcmp(who, "hud") ? obj(h, "myHUD") : !strcmp(who, "level") ? obj(h, "Level") : !strcmp(who, "cam") ? obj(h, "Cam") : h, v = var(o, what);
+            logf_("show %s.%s: %d %.3f %s %s, state %x\n", name_of(o).c_str(), what, v ? M32(v) : 0, v ? F32(v) : 0, flag(o, what) ? "yes" : "no", v && M32(v) > 0x10000 && M32(v) < 0x7fff0000 && M32(M32(v) + 0x24) ? name_of(M32(v)).c_str() : "", state_of(o));
         }
         else if (!strcmp(c, "crash")) M32(0) = 1; // to see whether the report is good
         else if (!strcmp(c, "chapter")) { // chapter GSTATE070 Grounds_hub.unr: go there as the story does

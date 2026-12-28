@@ -18,8 +18,8 @@ struct Button {
     const char *picture;
     float u, v; // how much of the picture is the medallion
 };
-static Button b[BUTTONS] = {{0, 0, 0, false, "HP2_Menu.Icons.HP2MenuWizardDuel", 1, 1}, {0, 0, 0, false, nullptr, 1, 1},
-                            {0, 0, 0, false, "HP2_Menu.Icons.HP2WiggenwellPotion", 1, 1}, {0, 0, 0, false, "HP2_Menu.Icons.HP2CardFolio", .41f, .5f},
+static Button b[BUTTONS] = {{0, 0, 0, false, HP == 1 ? "wand.png" : "HP2_Menu.Icons.HP2MenuWizardDuel", 1, 1}, {0, 0, 0, false, "jump.png", 1, 1},
+                            {0, 0, 0, false, "HP2_Menu.Icons.HP2WiggenwellPotion", 1, 1}, {0, 0, 0, false, HP == 1 ? "book.png" : "HP2_Menu.Icons.HP2CardFolio", HP == 1 ? 1 : .41f, HP == 1 ? 1 : .5f},
                             {0, 0, 0, false, "HP2_Menu.Icons.HP2Maps", 1, 1}};
 static float stick_x, stick_y, stick_r, knob_x, knob_y;
 static bool held;
@@ -45,6 +45,7 @@ static void push(const Finger &f) {
 }
 static void press(int i, bool on, bool tapped = false) {
     b[i].down = on;
+    if (HP == 1 && flying() && i <= B_JUMP) return play_button(i == B_CAST ? 1 : 0, on); // faster; slower
     if (i == B_CAST) on ? play_button(0, true) : aim_let(tapped);
     if (i == B_JUMP) play_button(1, on);
     if (i == B_POTION) play_key(32, on);
@@ -151,11 +152,12 @@ static void place() { // clear of notches, round corners and the home bar
     put(B_POTION, R - 46 * u, B - 172 * u, 33);
     put(B_MENU, R - 34 * u, T + 34 * u, 29);
     put(B_MAP, R - 106 * u, T + 34 * u, 29);
-    if (static int n; touch && player() && n++ % 15 == 0) potions = (int)run(obj(player(), "managerStatus"), "GetPotionCount");
+    if (static int n; HP == 2 && touch && player() && n++ % 15 == 0) potions = (int)run(obj(player(), "managerStatus"), "GetPotionCount");
     static float shown; // the potion's button is there when a potion is
     shown = SDL_clamp(shown + (potions > 0 ? 5 : -5) * step_seconds, 0.f, 1.f);
     b[B_POTION].r *= shown;
-    for (int i : {B_JUMP, B_POTION, B_MAP}) b[i].r *= !broom && !(duel && i != B_MAP);
+    for (int i : {B_JUMP, B_POTION, B_MAP}) b[i].r *= !(broom && !(HP == 1 && i == B_JUMP)) && !(duel && i != B_MAP);
+    if constexpr (HP == 1) b[B_MAP].r = 0; // it has no maps
     stick_r = 72 * u, stick_x = L + 112 * u, stick_y = B - 98 * u;
     skip = {R - 100, T + 4, 96, 30}; // above: words are below
 }
@@ -180,11 +182,15 @@ void touch_draw() {
     ui_picture(our_picture("stick-knob.png"), stick_x + knob_x - n, stick_y + knob_y - n, 2 * n, 2 * n, held ? 0xffffffff : 0xffffffb0);
     for (const Button &k : b) {
         if (k.r <= 0) continue;
-        const Picture &p = !k.picture ? our_picture("jump.png") : picture(flying() && &k == &b[B_CAST] ? "HP2_Menu.Icons.HP2MenuQuidditch" : k.picture);
+        const char *n = k.picture;
+        if (flying() && &k == &b[B_CAST]) n = HP == 1 ? "dash.png" : "HP2_Menu.Icons.HP2MenuQuidditch";
+        if (flying() && &k == &b[B_JUMP]) n = "halt.png";
+        bool own = strstr(n, ".png"); // a golden sign of ours
+        const Picture &p = own ? our_picture(n) : picture(n);
         float s = k.r * (k.down ? .93f : 1);
         Color c = k.down ? 0xffffffff : 0xffffffc8;
         ui_picture(our_picture("medallion.png"), k.x - s, k.y - s, 2 * s, 2 * s, c);
-        float q = !k.picture ? s * 1.12f : k.v < 1 ? s * 1.15f / k.v : s * 1.9f;
+        float q = own ? s * 1.16f : k.v < 1 ? s * 1.15f / k.v : s * 1.9f;
         ui_picture(p, k.x - q / 2 * k.u, k.y - q / 2 * k.v, q * k.u, q * k.v, c, 0, 0, k.u, k.v);
         if (&k == &b[B_POTION] && potions > 0) ui_text(std::to_string(potions), k.r * .72f, k.x + k.r * .72f, k.y + k.r * .98f, CENTER, 0xffffffff, 0xe8e0c8ff, BOLD);
     }

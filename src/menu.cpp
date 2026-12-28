@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "gl.h"
 #include "touch.h"
+#include "aim.h"
 #include "script.h"
 #include "ui.h"
 #include "video.h"
@@ -902,6 +903,7 @@ void menu_draw() {
         ui_begin();
         draw_skip();
         scene_words();
+        aim_frame(), aim_draw();
         if (touch) touch_draw();
         if (game_menu_open() || shopping()) draw_pointer(); // the game leaves it to Windows
         ui_end();

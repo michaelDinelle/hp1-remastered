@@ -4,6 +4,7 @@
 void init_first();
 void first_view(u32 at, u32 turn); // where this picture is seen from: may be changed
 void first_look(float dx, float dy); // the hand turns the view, in points of the mouse
+void first_face(int yaw);
 bool first_free();                 // the view and the way are the player's: no scene, no broom, no duel
 void first_skip();                 // run the scene to its end
 // wide.cpp

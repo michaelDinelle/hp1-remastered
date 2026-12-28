@@ -193,6 +193,13 @@ void aim_draw() { // a small star of the game's own light over what a tap would 
     float t = now_ns() % 100000000000 / 1e9f, s = 15 + 1.6f * sinf(t * 4);
     ui_picture(our_picture("mark.png"), x - s, y - s, 2 * s, 2 * s, 0xffffff00 | (u32)(shine * 235));
 }
+void aim_report() { // for tests
+    logf_("aim: %d answer in this level, %d from here; marked %s, held %s, up %d\n", (int)answers.size(), (int)things.size(), name_of(marked).c_str(), name_of(held).c_str(), aiming());
+    for (const Thing &t : things) logf_("  %s spell %d at %.0f %.0f %.0f, %.0f away, %.0f degrees off, on the picture %.0f %.0f\n", name_of(t.who).c_str(), M8(var(t.who, "eVulnerableToSpell")), t.at[0], t.at[1], t.at[2], t.far, t.off, t.shown ? t.x : -1, t.shown ? t.y : -1);
+}
+void aim_all() {
+    for (u32 a : answers) logf_("answers: %s spell %d open %d at %.0f %.0f %.0f\n", name_of(a).c_str(), M8(var(a, "eVulnerableToSpell")), now_open(a), F32(var(a, "Location")), F32(var(a, "Location") + 4), F32(var(a, "Location") + 8));
+}
 void init_aim() {
     if constexpr (HP == 2) hook("UpdateCursor", "SpellCursor", [](Call &k) { // its line of sight goes through the target
         u32 ahead = var(obj(player(), "Cam"), "vForward");

@@ -388,6 +388,10 @@ static void script() {
         else if (!strcmp(c, "take")) take(a);
         else if (!strcmp(c, "cut")) take(nullptr);
         else if (!strcmp(c, "pad")) pad_button(atoi(a), strchr(a, ' ') && atoi(strchr(a, ' '))); // a controller's button and 1 or 0
+        else if (!strcmp(c, "aim")) { // what a spell could hit: from here, or "aim all" in this level
+            void aim_report(), aim_all();
+            *a ? aim_all() : aim_report();
+        }
         else if (!strcmp(c, "crash")) M32(0) = 1; // to see whether the report is good
         else if (!strcmp(c, "chapter")) { // chapter GSTATE070 Grounds_hub.unr: go there as the story does
             char st[32] = {}, map[64] = {};
@@ -401,7 +405,9 @@ static void script() {
             u32 h = player(), to = export_addr("Engine", "?FarMoveActor@ULevel@@UAEHPAVAActor@@VFVector@@HH@Z");
             guest_call(to, {h, *(u32 *)p, *(u32 *)(p + 1), *(u32 *)(p + 2), 0, 1}, M32(var(h, "XLevel")));
             M32(var(h, "Rotation") + 4) = yaw;
-            if (u32 cam = obj(h, "Cam")) M32(var(cam, "rDestRotation") + 4) = yaw;
+            M32(var(h, "ViewRotation") + 4) = yaw;
+            if (u32 cam = obj(h, "Cam"); HP == 2 && cam) M32(var(cam, "rDestRotation") + 4) = yaw;
+            if constexpr (HP == 1) first_face(yaw);
         }
         else if (!strcmp(c, "fonts")) each_object([&](u32 o) {
             if (!is_a(o, "Font")) return;

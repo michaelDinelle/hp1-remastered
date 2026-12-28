@@ -34,6 +34,7 @@ void first_look(float dx, float dy) {
     yaw += dx * k, pitch = SDL_clamp(pitch - dy * k * (settings.invert ? -1 : 1), -62.f, 48.f);
     hand = now_ns();
 }
+void first_face(int y) { yaw = y / U, pitch = -9; }
 void first_turn(float around, float up) { yaw += around, pitch = SDL_clamp(pitch + up, -62.f, 48.f); }
 static void axes(float y, float p, float *f, float *r, float *u) {
     float a = y * (float)M_PI / 180, b = p * (float)M_PI / 180;

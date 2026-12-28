@@ -82,6 +82,42 @@ void first_view(u32 at, u32 turn) {
     }
     was = free, level = obj(h, "XLevel");
 }
+// A spell lesson moved the wand by the speed of a mouse of 2001. Here it goes exactly as far as the hand, or the finger, does.
+static u32 lesson;
+static float wand_x, wand_y; // where, as the lesson measures it: from the middle, 1 is the distance times .8
+bool tracing() { return lesson; }
+void lesson_tick() {
+    static u64 looked;
+    static u32 level;
+    if (HP != 1 || !player() || old_look) return void(lesson = 0);
+    if (level != obj(player(), "XLevel")) level = obj(player(), "XLevel"), lesson = 0, looked = 0;
+    if (lesson && !in_state(lesson, "Draw")) lesson = 0;
+    if (!lesson && now_ns() - looked > 100000000 && in_state(player(), "SpellLearning")) {
+        looked = now_ns();
+        each_actor([](u32 a) { if (is_a(a, "SpellLearnTrigger") && in_state(a, "Draw")) lesson = a; });
+        if (lesson) wand_x = real(lesson, "WandX"), wand_y = real(lesson, "WandY");
+    }
+    if (!lesson) return;
+    float x = wand_x, y = wand_y;
+    if (u32 list = var(obj(lesson, "SpellGesture"), "Points"); list && touch) { // a fingertip hides the line it follows: near it the wand leans to it
+        float best = .075f, bx = x, by = y;
+        for (u32 i = 0, p = M32(list), n = M32(list + 4); i + 1 < n; i++) {
+            float ax = F32(p + 12 * i) - .5f, ay = .5f - F32(p + 12 * i + 4), cx = F32(p + 12 * i + 12) - .5f - ax, cy = .5f - F32(p + 12 * i + 16) - ay, l = cx * cx + cy * cy;
+            float t = l > 0 ? SDL_clamp(((x - ax) * cx + (y - ay) * cy) / l, 0.f, 1.f) : 0, d = hypotf(ax + cx * t - x, ay + cy * t - y);
+            if (d < best) best = d, bx = ax + cx * t, by = ay + cy * t;
+        }
+        x += (bx - x) * .85f, y += (by - y) * .85f;
+    }
+    F32(var(lesson, "WandX")) = x, F32(var(lesson, "WandY")) = y;
+}
+void trace_at(float x, float y) { // a finger was put down there: the wand comes to it, if that is where the shape begins
+    float k = .8f * width / 2.f / tanf(last_angle * (float)M_PI / 360), tx = (x - width / 2.f) / k, ty = (240 - y) / k;
+    if (hypotf(tx - wand_x, ty - wand_y) < .2f) wand_x = tx, wand_y = ty;
+}
+void trace_by(float dx, float dy) {
+    float k = .8f * width / 2.f / tanf(last_angle * (float)M_PI / 360);
+    wand_x = SDL_clamp(wand_x + dx / k, -.62f, .62f), wand_y = SDL_clamp(wand_y - dy / k, -.62f, .62f);
+}
 static u32 story() {
     u32 p = HP == 1 && flag(book(), "bIsOpen") ? obj(book(), "curPage") : 0;
     return p && is_a(p, "FEStoryBookPage") ? p : 0;

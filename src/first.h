@@ -6,6 +6,10 @@ void first_view(u32 at, u32 turn); // where this picture is seen from: may be ch
 void first_look(float dx, float dy); // the hand turns the view, in points of the mouse
 void first_face(int yaw);
 bool first_free();                 // the view and the way are the player's: no scene, no broom, no duel
+bool tracing();                    // a spell lesson: the hand follows a shape
+void trace_by(float dx, float dy);    // so far, in the picture's own units
+void trace_at(float x, float y);
+void lesson_tick();                // before every picture
 bool story_open();                 // its story book: painted pages, read aloud
 void story_next(bool all);         // the next page, or straight to the end
 void first_skip();                 // run the scene to its end

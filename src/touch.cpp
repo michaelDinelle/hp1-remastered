@@ -12,7 +12,7 @@
 
 bool touch = PAD || (getenv("COS_TOUCH") && atoi(getenv("COS_TOUCH")));
 enum { B_CAST, B_JUMP, B_POTION, B_MENU, B_MAP, BUTTONS };
-enum { LOOK = -1, STICK = -2, POINT = -3, IDLE = -4 };
+enum { LOOK = -1, STICK = -2, POINT = -3, IDLE = -4, TRACE = -5 };
 struct Button {
     float x, y, r;
     bool down;
@@ -55,6 +55,7 @@ static void press(int i, bool on, bool tapped = false) {
 }
 static void let_go(const Finger &f) {
     if (f.role == STICK) held = false, knob_x = knob_y = 0, play_stick(0, 0);
+    if (f.role == TRACE) play_button(0, false);
     if (f.role >= 0 && b[f.role].down) press(f.role, false, SDL_GetTicks() - f.since < 260 && !f.moved);
 }
 bool looking() { return std::any_of(fingers.begin(), fingers.end(), [](const Finger &f) { return f.role == LOOK && f.moved; }); }
@@ -73,6 +74,7 @@ void touch_event(const SDL_Event &e) {
         int role = LOOK;
         auto taken = [&](int r) { return std::any_of(fingers.begin(), fingers.end(), [&](const Finger &f) { return f.role == r; }); };
         if (HP == 1 && story_open()) role = IDLE, x > skip.x - 14 && y < skip.y + skip.h + 16 ? tap_key(27) : tap_key(13);
+        else if (HP == 1 && tracing()) role = TRACE, trace_at(x, y), play_button(0, true);
         else if (in_menu()) {
             role = POINT, play_point(x, y);
         } else if (scene_on()) {
@@ -105,6 +107,7 @@ void touch_event(const SDL_Event &e) {
         f.x = x, f.y = y, f.moved |= hypotf(x - f.x0, y - f.y0) > 8;
         if ((f.role == LOOK && f.moved) || f.role == B_CAST) play_look(dx * 3.4f, dy * 2.6f); // aim with the same thumb
         if (f.role == STICK) push(f);
+        if (f.role == TRACE) trace_by(dx, dy);
         return;
     }
     if (f.role == POINT) {
@@ -177,7 +180,7 @@ void touch_draw() {
         }
         return;
     }
-    if (in_menu()) return;
+    if (in_menu() || (HP == 1 && tracing())) return;
     extern const Picture &our_picture(const char *);
     float r = stick_r * 1.09f, n = stick_r * .42f;
     ui_picture(our_picture("stick-ring.png"), stick_x - r, stick_y - r, 2 * r, 2 * r, held ? 0xffffffe0 : 0xffffff90);

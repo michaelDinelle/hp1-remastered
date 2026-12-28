@@ -295,6 +295,9 @@ static void script() {
     static long when = -1;
     static u64 start = now_ns();
     static std::deque<std::pair<u64, int>> up;
+    static u64 waits; // for a spell lesson to want something drawn: the clock stands still
+    if (waits && !tracing()) return;
+    if (waits) start += now_ns() - waits, waits = 0;
     u64 t = now_ns() - start;
     while (!up.empty() && up.front().first < t) {
         int v = up.front().second;
@@ -319,6 +322,7 @@ static void script() {
         int x = 0, y = 0;
         sscanf(a, "%d %d", &x, &y);
         logf_("script: %s %s\n", c, a);
+        if (!strcmp(c, "await")) return void(waits = now_ns());
         if (!strcmp(c, "key")) key(x, true), up.push_back({t + 80000000, x});
         else if (!strcmp(c, "press")) key(x, true);
         else if (!strcmp(c, "release")) key(x, false);
@@ -414,6 +418,14 @@ static void script() {
             u32 h = player(), o = !strcmp(who, "console") ? ::console() : !strcmp(who, "book") ? book() : !strcmp(who, "hud") ? obj(h, "myHUD") : !strcmp(who, "level") ? obj(h, "Level") : !strcmp(who, "cam") ? obj(h, "Cam") : h, v = var(o, what);
             logf_("show %s.%s: %d %.3f %s %s, state %x\n", name_of(o).c_str(), what, v ? M32(v) : 0, v ? F32(v) : 0, flag(o, what) ? "yes" : "no", v && M32(v) > 0x10000 && M32(v) < 0x7fff0000 && M32(M32(v) + 0x24) ? name_of(M32(v)).c_str() : "", state_of(o));
         }
+        else if (!strcmp(c, "shape")) each_actor([](u32 l) { // what a spell lesson wants drawn, in the picture
+            if (!is_a(l, "SpellLearnTrigger") || !obj(l, "SpellGesture")) return;
+            u32 p = var(obj(l, "SpellGesture"), "Points");
+            float k = .8f * width / 2.f / tanf(last_angle * (float)M_PI / 360);
+            logf_("shape:");
+            for (u32 i = 0; i < M32(p + 4); i++) logf_(" %.1f,%.1f", width / 2.f + (F32(M32(p) + 12 * i) - .5f) * k, 240 - (.5f - F32(M32(p) + 12 * i + 4)) * k);
+            logf_("\n");
+        });
         else if (!strcmp(c, "crash")) M32(0) = 1; // to see whether the report is good
         else if (!strcmp(c, "chapter")) { // chapter GSTATE070 Grounds_hub.unr: go there as the story does
             char st[32] = {}, map[64] = {};
@@ -484,6 +496,7 @@ void init_steps() {
     });
 }
 void play_look(float dx, float dy) { // the hand turns the view
+    if (HP == 1 && tracing()) return trace_by(dx * (.25f + .75f * settings.speed), dy * (.25f + .75f * settings.speed));
     if (aiming()) aim_moved();
     if (HP == 1 && !menu_open() && first_free()) first_look(dx, dy);
     else move(mouse_x + dx, mouse_y + dy);

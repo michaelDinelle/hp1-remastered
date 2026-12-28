@@ -2,19 +2,19 @@
 
 ## From the disc to a program
 
-`remaster.py` unpacks the disc, checks that the engine's libraries are the ones it knows, and calls `tools/recomp.py`. That reads Core, Engine, Fire, Render, Editor, Window, WinDrv, D3DDrv and ALAudio, 32,000 functions, and writes each as a C++ function that does the same to a small model of the old processor (`src/cpu.h`). Functions listed in `src/replaced.txt` are done by us instead, by their real names.
+`remaster.py` unpacks the disc, checks that the engine's libraries are the ones it knows, and calls `tools/recomp.py`. That reads Core, Engine, Fire, Render, Editor, Window, WinDrv, D3DDrv and Galaxy, 34,000 functions, and writes each as a C++ function that does the same to a small model of the old processor (`src/cpu.h`). Functions listed in `src/replaced.txt` are done by us instead, by their real names.
 
-The game believes it has 4 GB of memory of its own, at a fixed distance in ours, so an address of 2002 is an address plus a constant.
+The game believes it has 4 GB of memory of its own, at a fixed distance in ours, so an address of 2001 is an address plus a constant.
 
-## Standing in for 2002
+## Standing in for 2001
 
 | | |
 |---|---|
 | `src/kernel.cpp`, `crt.cpp`, `user.cpp` | Windows: files, threads, windows, keys, mouse |
 | `src/throw.cpp` | C++ exceptions, as Microsoft laid them out |
 | `src/render.cpp` | The graphics driver, in OpenGL 4.1 or ES 3. All light pictures lie on one sheet, so that walls of one kind are drawn together |
-| `src/sound.cpp` | OpenAL and Ogg Vorbis |
-| `src/launcher.cpp` | What `Game.exe` did: memory, settings, start, main loop |
+| `src/sound.cpp` | The Galaxy sound library, with its volume rules; and a leveller, because every child in a crowd has loud shoes |
+| `src/launcher.cpp` | What `HP.exe` did: memory, settings, start, main loop |
 
 ## The remaster
 
@@ -23,9 +23,13 @@ The game's rules are written in UnrealScript, and those scripts still run as the
 | | |
 |---|---|
 | `src/wide.cpp` | The lens, scenes without borders, what was glued to 640 points, the camera's body |
+| `src/first.cpp` | This game's camera, walking, hints, spell lessons and story book |
+| `src/aim.cpp` | Finds what a spell is meant for: one tap instead of steering a cursor |
 | `src/letters.mm` | The game's fonts, drawn again |
+| `tools/skin.py` | The stone, the crest and the golden frames of the menus, made from your copy |
+| `tools/snitch.py` | The icon: the original's of 32 points, painted anew |
 | `src/menu.cpp`, `ui.cpp` | Start menu, options, saved games, subtitles, the pointer; the butterfly beside the start menu is ours, all other art is the game's |
 | `src/touch.cpp` | Fingers |
-| `src/malfoid.cpp` | Someone else plays Malfoy. The insides of two models change places in memory, so that scripts and saved games notice nothing. Her face follows the mood each line is marked with |
+| `src/malfoid.cpp` | Someone else plays Malfoy: whoever wears his model gets hers, also in a saved game. Her face follows the mood each line is marked with |
 | `art/malfoid.blood`, `tools/doll.py` | Her model, made with Bloodshot; and the packer that puts her on Draco's bones and paints her hair with strands of his, from your copy |
 | `src/film.cpp` | Films for the page: every picture lasts exactly a sixtieth of a second, however long it takes |

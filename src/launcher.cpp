@@ -518,8 +518,8 @@ void console(const char *command) { // as if typed in: the game's own commands a
 float step_seconds = 1 / 60.f;
 static float even(float real) {
     static float usual, owed;
-    if (filming()) return real;
     if (skipping()) return HP == 1 ? 1 / 20.f : real; // it has no other hurry
+    if (filming()) return real;
     if (real > .07f || usual == 0) return usual = SDL_min(real, 1 / 60.f), owed = 0, real; // a level was loading
     usual += (real - usual) * .06f, owed += real - usual;
     float back = SDL_clamp(owed * .08f, usual * -.12f, usual * .12f);

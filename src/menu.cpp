@@ -206,18 +206,25 @@ static int current;
 static std::vector<u32> small;
 static const int SW = 480, SH = 270;
 extern bool grab_small(std::vector<u32> &to, int w, int h); // render.cpp
+static std::string pictured; // a game saved as its level began: its picture is taken when there is something to see
+static float picture_at;
+static void write_picture(const std::string &d) {
+    if (small.empty()) return;
+    SDL_Surface *s = SDL_CreateSurfaceFrom(SW, SH, SDL_PIXELFORMAT_ABGR8888, small.data(), SW * 4), *b = SDL_ConvertSurface(s, SDL_PIXELFORMAT_BGR24);
+    SDL_SaveBMP(b, (d + "/picture.bmp").c_str()), SDL_DestroySurface(s), SDL_DestroySurface(b);
+}
 void remember_picture() {
     static float last;
     if (page != NONE || seconds() - last < .4f || !player() || flag(player(), "bShowLoadingScreen") || flag(book(), "bIsOpen")) return;
     last = seconds();
     grab_small(small, SW, SH);
+    if (!pictured.empty() && last > picture_at && !flag(console(), "bNoDrawWorld")) write_picture(pictured), pictured.clear();
 }
 void saved(const std::string &file) {
     std::string d = file.substr(0, file.rfind('/'));
     if (FILE *f = fopen((d + "/place.txt").c_str(), "w")) fputs(HP == 1 ? name_of(M32(obj(player(), "XLevel") + 0x18)).c_str() : text(obj(player(), "Level"), "LevelEnterText").c_str(), f), fclose(f); // 0x18: the file it came from
-    if (small.empty()) return;
-    SDL_Surface *s = SDL_CreateSurfaceFrom(SW, SH, SDL_PIXELFORMAT_ABGR8888, small.data(), SW * 4), *b = SDL_ConvertSurface(s, SDL_PIXELFORMAT_BGR24);
-    SDL_SaveBMP(b, (d + "/picture.bmp").c_str()), SDL_DestroySurface(s), SDL_DestroySurface(b);
+    if (float t = real(obj(player(), "Level"), "TimeSeconds"); HP == 1 && t < 3) pictured = d, picture_at = seconds() + 2.5f;
+    else write_picture(d);
 }
 
 // --- the game's own sounds for menus ---
@@ -941,8 +948,9 @@ static void draw_card(float in) {
     if (can_delete() && !above) {
         Box d = delete_box();
         bool over = d.in(mouse_x, mouse_y) && !touch;
-        ui_rect(d.x, d.y, d.w, d.h, 0xe0a040ff, 0x7a4a12ff), ui_rect(d.x + 1, d.y + 1, d.w - 2, d.h - 2, over ? 0x343e7cff : 0x1a2050ff);
-        ui_text("Delete", 15, d.x + d.w / 2, d.y + 20, CENTER, over ? GOLD : PALE);
+        if (PAPER) ui_picture(our_picture("crystal.png"), d.x - 10, d.y - 4, d.w + 20, d.h + 8, over ? 0xffffffff : 0xffffffd0);
+        else ui_rect(d.x, d.y, d.w, d.h, 0xe0a040ff, 0x7a4a12ff), ui_rect(d.x + 1, d.y + 1, d.w - 2, d.h - 2, over ? 0x343e7cff : 0x1a2050ff);
+        ui_text("Delete", 15, d.x + d.w / 2, d.y + 20, CENTER, over ? GOLD : PAPER ? 0xffffffff : PALE);
     }
 }
 static void draw_hints() {

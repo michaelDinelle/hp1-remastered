@@ -22,6 +22,6 @@ Read [docs/how-it-works.md](docs/how-it-works.md), then the file it names. All o
 - `./remaster --program` builds only `build/mac/stone`; `./run.sh SECONDS MAP.unr` runs it unseen and silent.
 - `python3 tools/uc.py build/game/System build/uc Core Engine UWindow HPBase HPMenu HProps HarryPotter` writes out the game's scripts, to read. Most answers are there.
 - `COS_SCRIPT=file` gives a run its input: `milliseconds command`, all of them in `script()` in `src/user.cpp`. `exec open Lev_Tut3.unr` goes to a level, `key 13` skips a scene, `shot FILE.bmp` takes a picture.
-- `tests/levels.py` opens all levels, `tests/story.py` plays roughly through every chapter, `tests/saves.py` saves and continues. At most two games at a time, never with a window or sound.
+- `tests/levels.py` opens all levels, `tests/story.py` plays roughly through every chapter, `tests/saves.py` saves and continues, `tests/menus.py` wanders through the menus and must find its way back. At most two games at a time, never with a window or sound.
 - The player's saved games lie in `~/Library/Application Support/Philosopher's Stone`. Test with `COS_HOME` elsewhere.
 - A hook on a script function must call `go()`, or the script never moves on.

@@ -18,7 +18,6 @@
 
 Settings settings;
 enum Page { NONE, START, LOAD, OPTIONS, LEVEL, ASK, PAUSE };
-static const bool MODERN = HP == 1; // pages that hang on the castle's wall, tools/skin.py; the second game has its gold and night sky
 struct Row {
     std::string label, value, help;
     std::function<void()> act;           // Enter or a click
@@ -448,7 +447,6 @@ static void build() {
                             }});
         }
         if (rows.empty()) add("There are no saved games yet", [] { back(); }, "The game is saved when Harry touches one of the glowing books.");
-        if (!MODERN) rows[0].section = "Your games";
     } else if (page == ASK) {
         add("Yes", [] { auto f = yes; back(), f(); });
         add("No", [] { back(); });
@@ -517,52 +515,30 @@ static bool phone() {
     SDL_GetWindowSize(window, &w, &h);
     return touch && SDL_min(w, h) < 600;
 }
-static Box page_box() {
-    float side = SDL_max(SDL_max(inset_left, inset_right) + 8, 20.f), w = SDL_min(width - 2 * side, 860.f);
-    return {(width - w) / 2, 14, w, (touch ? 466.f : 438.f) - 14};
-}
-static Box bar_box() { return {page_box().x, page_box().y, page_box().w, 46}; }
 static float sides() { return SDL_max(SDL_max(inset_left, inset_right) + 14, 40.f); }
 static Box list_box() {
-    if (MODERN && page == LOAD) return {0, 70, (float)width, 364};
-    if (MODERN) return {sides(), 72, (width - 2 * sides()) * .585f, touch ? 392.f : 362.f};
-    Box p = page_box();
-    return {p.x, p.y + 52, p.w * .6f - 3, p.h - 52};
-}
-static Box card_box() {
-    Box p = page_box();
-    return {p.x + p.w * .6f + 3, p.y + 52, p.w * .4f - 3, p.h - 52};
+    if (page == LOAD) return {0, 70, (float)width, 364};
+    return {sides(), 72, (width - 2 * sides()) * .585f, touch ? 392.f : 362.f};
 }
 static const char *way_out() { return titled ? "\u2039 Main Menu" : "\u2039 Back"; }
 static Box cell_box(int i) {
-    if constexpr (MODERN) {
-        float x = sides(), first = text_width(way_out(), 20, TITLE) + 14;
-        if (!i) return {x - 6, 20, first, 38};
-        for (int k = 1; k < i; k++) x += text_width(tabs[k - 1], 20, TITLE) + 34;
-        return {x + first + 16, 20, text_width(tabs[i - 1], 20, TITLE) + 20, 38};
-    }
-    Box b = bar_box();
-    float first = 86, w = SDL_min((b.w - first - 30) / 4, 180.f);
-    if (!i) return {b.x + 10, b.y + 4, first, b.h - 8};
-    return {b.x + first + 18 + (i - 1) * w, b.y + 4, w, b.h - 8};
+    float x = sides(), first = text_width(way_out(), 20, TITLE) + 14;
+    if (!i) return {x - 6, 20, first, 38};
+    for (int k = 1; k < i; k++) x += text_width(tabs[k - 1], 20, TITLE) + 34;
+    return {x + first + 16, 20, text_width(tabs[i - 1], 20, TITLE) + 20, 38};
 }
 static Box row_box(int i);
 static Box delete_box() {
-    if constexpr (MODERN) {
-        Box b = row_box(hot);
-        return {b.x + b.w / 2 - 38, b.y + b.w * 9 / 16 - 34, 76, 24};
-    }
-    Box c = card_box();
-    return {c.x + c.w / 2 - 62, c.y + c.h - 50, 124, 30};
+    Box b = row_box(hot);
+    return {b.x + b.w / 2 - 38, b.y + b.w * 9 / 16 - 34, 76, 24};
 }
 static float card_w() { return (width - 2 * sides() - 34 * (across() - 1)) / across(); }
 static float row_h() {
-    if (MODERN && page == LOAD) return slots.empty() ? 40 : card_w() * 9 / 16 + 46;
-    if constexpr (MODERN) return phone() ? 44 : touch ? 38 : 30;
-    return page == LOAD ? 62 : phone() ? 42 : touch ? 34 : 28;
+    if (page == LOAD) return slots.empty() ? 40 : card_w() * 9 / 16 + 46;
+    return phone() ? 44 : touch ? 38 : 30;
 }
 static float row_y(int i) { // in the list, before it is moved
-    if (MODERN && page == LOAD) return 16 + i / across() * (row_h() + 18);
+    if (page == LOAD) return 16 + i / across() * (row_h() + 18);
     float y = 12;
     for (int k = 0; k <= i; k++) y += (rows[k].section ? k ? 34 : 26 : 0) + (k < i ? row_h() : 0);
     return y;
@@ -570,13 +546,11 @@ static float row_y(int i) { // in the list, before it is moved
 static float most() { return rows.empty() ? 0 : SDL_max(0.f, row_y((int)rows.size() - 1) + row_h() + 14 - list_box().h); }
 static Box row_box(int i) {
     if (page == PAUSE) return {sides() + 22, 138.f + i * 42, 230, 40};
-    if (MODERN && page == START) return {inset_left + LEFT_X, 236.f + i * 39, 250, 37};
-    if (MODERN && page == LOAD && !slots.empty()) return {sides() + i % across() * (card_w() + 34), list_box().y + row_y(i) - scroll, card_w(), row_h()};
-    if (page == START || page == LEVEL) return {LEFT_X, (page == LEVEL ? 262.f : 236.f) + i * 36, 260, 34};
-    if (MODERN && page == ASK) return {width / 2.f - 128 + i * 132, 262, 124, 36};
-    if (page == ASK) return {width / 2.f - 130 + i * 140, 262, 120, 30};
+    if (page == START || page == LEVEL) return {inset_left + LEFT_X, 236.f + i * 39, 250, 37};
+    if (page == LOAD && !slots.empty()) return {sides() + i % across() * (card_w() + 34), list_box().y + row_y(i) - scroll, card_w(), row_h()};
+    if (page == ASK) return {width / 2.f - 128 + i * 132, 262, 124, 36};
     Box l = list_box();
-    return {l.x + 14, l.y + row_y(i) - scroll, l.w - 28, row_h() - 1};
+    return {l.x, l.y + row_y(i) - scroll, l.w, row_h() - 1};
 }
 static bool seen(int i) { // not above or below the list's edges
     if (!paged()) return true;
@@ -585,8 +559,7 @@ static bool seen(int i) { // not above or below the list's edges
 }
 static Box bar(int i) { // of a slider
     Box b = row_box(i);
-    if constexpr (MODERN) return {b.x + b.w * .575f, b.y + b.h / 2 - 1.5f, b.w * .28f, 3};
-    return {b.x + b.w * .53f, b.y + b.h / 2 - 2, b.w * .32f, 4};
+    return {b.x + b.w * .575f, b.y + b.h / 2 - 1.5f, b.w * .28f, 3};
 }
 static void in_sight() {
     if (!paged() || rows.empty()) return;
@@ -630,7 +603,7 @@ static void press(MenuKey k) {
         if (k == M_DOWN || k == M_UP || k == M_OK) above = false, hot = k == M_UP ? n - 1 : 0;
         return in_sight();
     }
-    if (MODERN && page == LOAD && k != M_OK) { // cards lie side by side
+    if (page == LOAD && k != M_OK) { // cards lie side by side
         int c = across(), was = hot;
         if (k == M_LEFT && hot % c) hot--;
         if (k == M_RIGHT && hot % c < c - 1 && hot < n - 1) hot++;
@@ -702,30 +675,9 @@ static void shade_left() { // darkness under the title's words
     }
     ui_picture(p, 0, 0, 432, 480);
 }
-static void draw_logo(float x, float y, float h, float alpha) {
-    Color c = 0xffffff00 | (u32)(alpha * 255);
-    if constexpr (HP == 1) return ui_picture(our_picture("title.png"), x - 8, y + 12, h * 1.8f, h * 1.8f * our_picture("title.png").h / our_picture("title.png").w, c);
-    const Picture &a = picture("HP_Titles.titles.cosLogo1"), &b = picture("HP_Titles.titles.cosLogo2");
-    ui_add(true);
-    ui_picture(a, x, y, h, h, c), ui_picture(b, x + h, y, h, h, c);
-    ui_add(false);
-}
-static const Picture &soft_line() { // a point high, bright in the middle, gone at both ends
-    static Picture p;
-    if (!p.id) {
-        u32 px[64];
-        for (int i = 0; i < 64; i++) px[i] = 0xffffff | (u32)(255 * SDL_min(1.f, SDL_min(i, 63 - i) / 14.f)) << 24;
-        p = make_picture(px, 64, 1, true);
-    }
-    return p;
-}
-static void draw_slider(const Row &r, int i, bool h) {
-    Box b = bar(i);
-    float at = b.x + b.w * r.slider, k = h ? 7.5f : 6;
-    ui_rect(b.x - 1, b.y - 1, b.w + 2, b.h + 2, 0x05071acc);
-    ui_rect(b.x, b.y, b.w, b.h, 0x2a3266ff, 0x3a4488ff);
-    ui_rect(b.x, b.y, b.w * r.slider, b.h, 0xffe08aff, 0xc8811eff);
-    ui_picture(our_picture("stick-knob.png"), at - k, b.y + b.h / 2 - k, 2 * k, 2 * k);
+static void draw_logo(float x, float y, float w, float alpha) {
+    const Picture &p = our_picture("title.png");
+    ui_picture(p, x, y, w, w * p.h / p.w, 0xffffff00 | (u32)(alpha * 255));
 }
 static bool loading; // the game shows its loading screen
 static void arrow(float x, float y, float size) { // the game's golden arrow, its middle at x, y
@@ -754,7 +706,7 @@ static void scene_words() { // what is said, in the middle and clear of the edge
         else ui_rect(0, y - 60, width, 540 - y, 0x00001000, 0x000010b0);
         for (auto &l : lines) {
             for (int a = 0; a < 8; a++) ui_text(l, size, middle + 1.2f * cosf(a * (float)M_PI / 4), y + 1.2f * sinf(a * (float)M_PI / 4) + .4f, CENTER, 0x05051860, 0x05051860, face);
-            ui_text(l, size, middle, y, CENTER, MODERN ? 0xfffaf0ff : 0xf4f1ffff, MODERN ? 0xe9dcc0ff : 0xc9ccffff, face);
+            ui_text(l, size, middle, y, CENTER, 0xfffaf0ff, 0xe9dcc0ff, face);
             y += step;
         }
     }
@@ -771,69 +723,6 @@ static void draw_skip() { // the last picture goes dark, the next one opens; the
     }
     static const char *glass[] = {"HP2_Menu.Icons.FF1", "HP2_Menu.Icons.FF2", "HP2_Menu.Icons.FF3"};
     if (t > .8f) ui_picture(picture(glass[(int)(seconds() * 5) % 3]), width / 2.f - 48, 240 - 48, 96, 96);
-}
-// --- a page: the bar with the pages' names, the list, the card, and which key does what ---
-static std::string spaced(const char *t) { // a heading's letters stand apart
-    std::string o;
-    for (; *t; t++) o += (char)toupper(*t), o += "\u200a";
-    return o;
-}
-static void draw_bar(float in) {
-    Box b = bar_box();
-    ui_frame(b.x, b.y, b.w, b.h, in, true);
-    for (int i = 0; i < cells(); i++) {
-        Box c = cell_box(i);
-        bool on = i && i - 1 == tab, lit = above && cell == i, over = c.in(mouse_x, mouse_y) && !touch;
-        if (lit) ui_picture(soft_line(), c.x, c.y + 3, c.w, c.h - 6, 0x6a80e890);
-        if (on) ui_picture(soft_line(), c.x + 6, c.y + c.h - 7, c.w - 12, 2, GOLD);
-        ui_text(i ? tabs[i - 1] : "\u2039 Back", 18, c.x + c.w / 2, c.y + 25, CENTER, on || lit ? GOLD : over ? 0xffffffff : i ? QUIET : PALE, on || lit ? DEEP : 0, on || lit ? BOLD : BOOK);
-    }
-    Box c = cell_box(0);
-    ui_rect(c.x + c.w + 3, c.y + 7, 1, c.h - 14, 0xe0a04070);
-    if (page == LOAD) ui_text("Load Game", 19, c.x + c.w + 22, c.y + 25, LEFT, GOLD, DEEP, BOLD);
-}
-static void draw_list(float in) {
-    Box l = list_box();
-    ui_frame(l.x, l.y, l.w, l.h, .97f * in);
-    ui_clip(l.x, l.y + 13, l.w, l.h - 26);
-    for (int i = 0; i < (int)rows.size(); i++) {
-        const Row &r = rows[i];
-        Box b = row_box(i);
-        bool h = i == hot && !above;
-        float y = b.y + b.h / 2;
-        if (r.section) {
-            float w = ui_text(spaced(r.section), 11, b.x + 4, b.y - 9, LEFT, 0xe2b566ff);
-            ui_rect(b.x + w + 12, b.y - 13, b.w - w - 16, 1, 0xe0a04058);
-        }
-        if (!seen(i)) continue;
-        if (h) {
-            ui_picture(soft_line(), b.x, b.y, b.w, b.h, 0x5468d078);
-            ui_picture(soft_line(), b.x, b.y, b.w, 1, 0xf0c060b0), ui_picture(soft_line(), b.x, b.y + b.h - 1, b.w, 1, 0xf0c060b0);
-        }
-        if (page == LOAD && !slots.empty()) {
-            Slot &s = slots[i];
-            float pw = 92, ph = pw * SH / SW;
-            ui_rect(b.x + 24, y - ph / 2 - 1, pw + 2, ph + 2, 0xc08a30ff, 0x7a4a12ff);
-            if (s.shot.id) ui_picture(s.shot, b.x + 25, y - ph / 2, pw, ph);
-            ui_text(r.label, 17, b.x + pw + 40, y - 3, LEFT, h ? GOLD : PALE, h ? DEEP : 0, h ? BOLD : BOOK);
-            ui_text(r.value, 13, b.x + pw + 40, y + 16, LEFT, QUIET);
-            if (h) arrow(b.x + 10, y, 16);
-            continue;
-        }
-        if (h) arrow(b.x + 10, y, 16);
-        ui_text(r.label, 16, b.x + 24, y + 5, LEFT, h ? GOLD : PALE, h ? DEEP : 0);
-        if (r.slider >= 0) draw_slider(r, i, h), ui_text(r.value, 14, b.x + b.w - 6, y + 5, RIGHT, h ? 0xffffffff : QUIET);
-        else {
-            float mid = b.x + b.w * .755f;
-            if (r.turn && h) ui_text("\u2039", 18, mid - b.w * .19f, y + 5, CENTER, GOLD), ui_text("\u203a", 18, mid + b.w * .19f, y + 5, CENTER, GOLD);
-            ui_text(r.value, 15, mid, y + 5, CENTER, h ? 0xffffffff : QUIET);
-        }
-    }
-    ui_clip();
-    if (float m = most(); m > 0) { // how much there is, and where this is
-        float h = l.h - 34, k = h * l.h / (l.h + m);
-        ui_rect(l.x + l.w - 16, l.y + 17, 2, h, 0x8a94c840), ui_rect(l.x + l.w - 16, l.y + 17 + (h - k) * scroll / m, 2, k, 0xf0c060d0);
-    }
 }
 static Box win; // the card's window
 static float saw(float every) { return fmodf(seconds() - opened, every); }
@@ -866,16 +755,11 @@ static void show_torn() {
     if (tear > 0) ui_world(win.x, win.y, win.w, win.h * tear, d - z, .15f, d + z, .15f + .7f * tear); // above it is still the picture before
 }
 static void show_heard(int which) { // what is playing, as loud as it is
-    ui_rect(win.x, win.y, win.w, win.h, MODERN ? 0x241b12ff : 0x10143aff, MODERN ? 0x0f0b07ff : 0x05071eff);
+    ui_rect(win.x, win.y, win.w, win.h, HP == 1 ? 0x241b12ff : 0x10201aff, HP == 1 ? 0x0f0b07ff : 0x060d0aff);
     float step = win.w / HEARD, mid = win.y + win.h / 2;
     for (int i = 0; i < HEARD; i++) {
         float v = SDL_min(1.f, powf(heard[which][(heard_at + i) % HEARD], .7f) * 1.5f), h = 2 + v * win.h * .8f;
-        if constexpr (MODERN) {
-            ui_rect(win.x + i * step + step * .22f, mid - h / 2, step * .56f, h / 2, 0xfbe7b0ff, 0xc8953eff), ui_rect(win.x + i * step + step * .22f, mid, step * .56f, h / 2, 0xc8953eff, 0x5a3a12ff);
-            continue;
-        }
-        ui_rect(win.x + i * step + step * .22f, mid - h / 2, step * .56f, h / 2, 0xffe9a8ff, 0xe8a030ff);
-        ui_rect(win.x + i * step + step * .22f, mid, step * .56f, h / 2, 0xe8a030ff, 0x8a5414ff);
+        ui_rect(win.x + i * step + step * .22f, mid - h / 2, step * .56f, h / 2, 0xfbe7b0ff, 0xc8953eff), ui_rect(win.x + i * step + step * .22f, mid, step * .56f, h / 2, 0xc8953eff, 0x5a3a12ff);
     }
 }
 static void show_music() { show_heard(0); }
@@ -907,7 +791,7 @@ static void show_level() { // the hand tips the view; then Harry walks on
     if (t < 1.6f) hand(win.x + win.w * .46f, win.y + win.h * (.4f + .24f * smooth(.3f, 1.1f, t)));
 }
 static void show_keys() {
-    ui_rect(win.x, win.y, win.w, win.h, MODERN ? 0x241b12ff : 0x10143aff, MODERN ? 0x0f0b07ff : 0x05071eff);
+    ui_rect(win.x, win.y, win.w, win.h, HP == 1 ? 0x241b12ff : 0x10201aff, HP == 1 ? 0x0f0b07ff : 0x060d0aff);
     std::vector<std::string> caps;
     std::string v = rows[hot].value;
     if (grab >= 0) v = "?";
@@ -922,7 +806,7 @@ static void show_keys() {
     x = win.x + (win.w - all * k) / 2;
     for (auto &c : caps) {
         float w = wide(c) * k, y = win.y + (win.h - h * k) / 2 + (grab >= 0 ? 2 * sinf(seconds() * 6) : 0);
-        ui_rect(x, y + 4, w, h * k, 0x3a2408ff), ui_rect(x, y, w, h * k, 0xf0c060ff, 0x9a6420ff), ui_rect(x + 2, y + 2, w - 4, h * k - 4, MODERN ? 0x3b3022ff : 0x343d78ff, MODERN ? 0x1c150dff : 0x1c2250ff);
+        ui_rect(x, y + 4, w, h * k, 0x3a2408ff), ui_rect(x, y, w, h * k, 0xf0c060ff, 0x9a6420ff), ui_rect(x + 2, y + 2, w - 4, h * k - 4, HP == 1 ? 0x3b3022ff : 0x24382fff, HP == 1 ? 0x1c150dff : 0x0f1c16ff);
         ui_text(c, 17 * k, x + w / 2, y + h * k / 2 + 6 * k, CENTER, GOLD, DEEP, BOLD);
         x += w + 10 * k;
     }
@@ -950,59 +834,6 @@ static void show_broom() { // the hand pulls, and the broom answers
     part(.5f, .5f + .2f * (settings.broom ? s : -s), .55f);
     ui_picture(picture("HPMenu.Icons.BroomstickPracticeTexture"), win.x + win.w / 2 - 44, win.y + win.h / 2 - 44, 88, 88);
     hand(win.x + win.w * .74f, win.y + win.h * (.46f + .17f * s));
-}
-static void draw_card(float in) {
-    Box c = card_box();
-    ui_frame(c.x, c.y, c.w, c.h, .97f * in);
-    bool games = page == LOAD && !slots.empty();
-    float w = c.w - 40, h = games ? w * SH / SW : SDL_min(w * 480 / width, 176.f), y = c.y + 20, mid = c.x + c.w / 2;
-    if (!games) w = SDL_min(w, h * width / 480);
-    win = {mid - w / 2, y, w, h};
-    const Row &r = rows[hot];
-    std::string title, words;
-    if (above) {
-        static const char *about[] = {"What you see, and how much of it.", "What you hear.", "Your hands, and Harry's.", "How the year goes."};
-        title = cell ? tabs[tab] : "Back", words = cell ? about[tab] : titled ? "To the start menu." : "To the game.", y += 8;
-    } else if (games) {
-        char b[64];
-        strftime(b, 64, "%A, %e %B %Y, %H:%M", localtime(&slots[hot].when));
-        title = slots[hot].place, words = b;
-    } else title = r.label, words = r.help;
-    if (!above && (games || r.show)) {
-        ui_rect(win.x - 2, win.y - 2, w + 4, h + 4, 0xf0c060ff, 0x7a4a12ff);
-        ui_clip(win.x, win.y, win.w, win.h);
-        if (!games) r.show();
-        else if (slots[hot].shot.id) ui_picture(slots[hot].shot, win.x, win.y, w, h);
-        ui_clip();
-        y += h + 10;
-    }
-    y += 20;
-    for (auto &l : wrap(title, 19, c.w - 36, BOLD)) ui_text(l, 19, mid, y, CENTER, GOLD, DEEP, BOLD), y += 22;
-    ui_picture(soft_line(), mid - 60, y - 14, 120, 1, 0xe0a040a0);
-    y += 6;
-    for (auto &l : wrap(words, 14, c.w - 44)) ui_text(l, 14, mid, y, CENTER, PALE), y += 18;
-    if (can_delete() && !above) {
-        Box d = delete_box();
-        bool over = d.in(mouse_x, mouse_y) && !touch;
-        ui_rect(d.x, d.y, d.w, d.h, 0xe0a040ff, 0x7a4a12ff), ui_rect(d.x + 1, d.y + 1, d.w - 2, d.h - 2, over ? 0x343e7cff : 0x1a2050ff);
-        ui_text("Delete", 15, d.x + d.w / 2, d.y + 20, CENTER, over ? GOLD : PALE);
-    }
-}
-static void draw_hints() {
-    float x = page_box().x + 4, y = 462;
-    auto hint = [&](const char *key, const char *does) {
-        float w = SDL_max(text_width(key, 12) + 12, 20.f);
-        ui_rect(x, y - 14, w, 19, 0xc99a48ff), ui_rect(x + 1, y - 13, w - 2, 17, 0x0b0e2cff);
-        ui_text(key, 12, x + w / 2, y, CENTER, 0xffe2a0ff);
-        x += w + 7, x += ui_text(does, 13, x, y, LEFT, 0xc3c8e0ff) + 20;
-    };
-    bool pad = pad_used();
-    if (above) hint(pad ? "A" : "Enter", cell ? "Open" : "Back");
-    else if (page == LOAD) hint(pad ? "A" : "Enter", slots.empty() ? "Back" : "Load");
-    else if (rows[hot].act || rows[hot].turn) hint(rows[hot].act ? pad ? "A" : "Enter" : "\u2039  \u203a", "Change");
-    if (can_delete()) hint(pad ? "Y" : "Del", "Delete");
-    if (page == OPTIONS) hint(pad ? "LB RB" : "Q  E", "Pages");
-    hint(pad ? "B" : "Esc", "Back");
 }
 static void story_hints() { // what turns its pages, for a moment
     static float since;
@@ -1048,17 +879,17 @@ static void wall(float in) { // by the light of two torches that are not in the 
     for (int i = 0; i < 2; i++) {
         float s = t * (i ? 1.13f : 1) + i * 9, f = .8f + .09f * sinf(s * 7.3f) + .06f * sinf(s * 13.7f + 1) + .05f * sinf(s * 23.1f);
         float x = i ? width * 1.02f : width * -.02f, r = 330 + 14 * sinf(s * 5.1f);
-        ui_picture(glow(), x - r, 90 - r, 2 * r, 2 * r, 0xff8a3000 | (u32)(78 * f * in));
+        ui_picture(glow(), x - r, 90 - r, 2 * r, 2 * r, TORCH | (u32)(78 * f * in));
     }
     for (int i = 0; i < 9; i++) { // sparks, on their way up
         float life = fmodf(t * (.045f + .011f * (i % 4)) + i * .37f, 1), x = (i & 1 ? width * .9f : width * .1f) + 60 * sinf(i * 5.1f) + 22 * sinf(t * .8f + i * 2), a = sinf(life * (float)M_PI);
-        ui_picture(glow(), x - 2.5f, 470 - 430 * life, 5, 5, 0xffc06000 | (u32)(150 * a * in));
+        ui_picture(glow(), x - 2.5f, 470 - 430 * life, 5, 5, EMBER | (u32)(150 * a * in));
     }
     ui_add(false);
 }
 static void golden(float x, float y, float w, float h, float wood = 15, Color c = 0xffffffff) { // the frame; X Y W H: the picture in it
     const Picture &p = our_picture("frame.png");
-    const float k = 27 / 252.f, u[] = {0, k, 1 - k, 1}, dx[] = {x - wood, x + 1, x + w - 1, x + w + wood}, dy[] = {y - wood, y + 1, y + h - 1, y + h + wood};
+    const float k = WOOD, u[] = {0, k, 1 - k, 1}, dx[] = {x - wood, x + 1, x + w - 1, x + w + wood}, dy[] = {y - wood, y + 1, y + h - 1, y + h + wood};
     ui_picture(glow(), x - wood * 2.6f, y - wood * 1.6f, w + wood * 5.2f, h + wood * 6, 0x000000b0); // its shadow on the wall
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
@@ -1071,6 +902,11 @@ static void plate(const std::string &t, float mid, float y, float most, float si
     ui_rect(mid - w / 2 - 1, y - 1, w + 2, h + 3, 0x140a02c0), ui_rect(mid - w / 2, y, w, h, dim(0xf0cd7cff), dim(0x8d5c1eff)), ui_rect(mid - w / 2 + 1.5f, y + 1.5f, w - 3, h - 3, dim(0xd8a84cff), dim(0xa8742aff));
     ui_text(t, size, mid, y + 14.2f, CENTER, 0x2a1604ff, 0, TITLE);
 }
+static std::string spaced(const char *t) { // a heading's letters stand apart
+    std::string o;
+    for (; *t; t++) o += (char)toupper(*t), o += "\u200a";
+    return o;
+}
 static float cap(const std::string &k, float x, float y) { // a key; returns its width
     float w = SDL_max(20.f, text_width(k, 12, TITLE) + 13);
     ui_rect(x, y, w, 20, 0xe0b05cff, 0x9a6a28ff), ui_rect(x + 1, y + 1, w - 2, 18, 0x17110aff);
@@ -1082,8 +918,9 @@ static float ease(int i, bool on) { // rows light up and go out softly
     float &k = now[i & 63];
     return k += ((on ? 1 : 0) - k) * (1 - expf(-step_seconds * 16));
 }
-static void snitch(float x, float y, float size) { // it marks where one is, and cannot keep still
+static void here(float x, float y, float size) { // where one is: the Snitch, which cannot keep still, or the golden arrow
     float t = seconds(), beat = .86f + .14f * sinf(t * 38);
+    if constexpr (HP == 2) return ui_picture(picture("HP2_Menu.Icons.HP2FolioRightOver"), x - 10 + 2 * sinf(t * 5), y - 7.5f, 19, 15, 0xffffffff, 0, 0, .53f, .424f);
     ui_picture(picture("HPBase.Icons.Snitch"), x - size / 2 * beat + 1.2f * sinf(t * 3.1f), y - size / 2 + 1.8f * sinf(t * 4.3f), size * beat, size);
 }
 static void top(const char *title) { // the way back, and the pages' names or the page's own
@@ -1124,7 +961,7 @@ static void castle_options(float in) {
             ui_rect(b.x + w + 10, b.y - 11, b.w - w - 10, 1, RULE);
         }
         chosen(b, k);
-        if (h) snitch(b.x - 15, y, 27);
+        if (h) here(b.x - 15, y, 27);
         h ? gilt(r.label, 16, b.x + 13, y + 5.4f) : ui_text(r.label, 16, b.x + 13, y + 5.4f, LEFT, 0xe2c98eff, 0xb08a4aff, TITLE);
         Color a = h ? LIGHT : 0xe2c98eff, z = h ? LOW : 0xb08a4aff;
         if (r.slider >= 0) {
@@ -1145,7 +982,7 @@ static void castle_options(float in) {
         ui_rect(l.x + l.w + 9, l.y, 2, l.h, 0x5a4c3880), ui_rect(l.x + l.w + 9, l.y + (l.h - k) * scroll / m, 2, k, LIGHT, LOW);
     }
     // the picture in its frame, and what it is about
-    static const char *about[] = {"What you see, and how much of it.", "What you hear.", "Your hands, and Harry's.", "Who plays whom."};
+    static const char *about[] = {"What you see, and how much of it.", "What you hear.", "Your hands, and Harry's.", HP == 1 ? "Who plays whom." : "How the year goes."};
     const Row &r = rows[hot];
     float x0 = l.x + l.w + 40, w = width - sides() - x0 - 16, h = w * 480 / width, y = 102;
     win = {x0 + 1, y, w, h};
@@ -1211,8 +1048,10 @@ static void big_rows() { // the words of a start: one lit, with its butterfly
     butterfly(b.x - 21, glide, 30, spin());
 }
 static void castle_start(float in) {
-    shade_left(), draw_logo(inset_left + 26, 4, 200, in), big_rows();
-    if (!slots.empty() && hot == 0) { // where it goes on
+    shade_left(), draw_logo(inset_left + 18, HP == 1 ? 16 : -4, 360, in);
+    if (page == LEVEL) ui_text("How brave are you?", 21, inset_left + LEFT_X, 222, LEFT, 0xe6d3a8ff, 0, ITALIC);
+    big_rows();
+    if (page == START && !slots.empty() && hot == 0) { // where it goes on
         float w = SDL_min(230.f, width * .28f), h = w * 9 / 16, x = width - inset_right - w - 46, y = 480 - h - 92, z = .03f * (1 + sinf(seconds() * .6f));
         golden(x, y, w, h, 14);
         if (slots[0].shot.id) ui_picture(slots[0].shot, x, y, w, h, 0xffffffff, z, z, 1 - z, 1 - z);
@@ -1278,8 +1117,8 @@ std::string bound_for; // launcher.cpp: the game writes it into its log
 static std::string chapter, task;
 static float chapter_since;
 static void name_chapter(const std::string &level) {
-    std::string n = game_text("Dobby", "n_" + level.substr(0, level.find('.')));
-    chapter = n.empty() ? "" : place_name(level), task = n.empty() ? "" : game_text("HPMenu", "objective_" + n), chapter_since = seconds();
+    std::string n = HP == 1 ? game_text("Dobby", "n_" + level.substr(0, level.find('.'))) : level;
+    chapter = n.empty() ? "" : place_name(level), task = HP == 1 && !n.empty() ? game_text("HPMenu", "objective_" + n) : "", chapter_since = seconds();
 }
 static void draw_chapter(bool dark) {
     float t = seconds() - chapter_since, a = dark ? 1 : SDL_clamp(SDL_min(t * 3 + .4f, 5.5f - t), 0.f, 1.f), x = inset_left + 48;
@@ -1291,7 +1130,7 @@ static void draw_chapter(bool dark) {
     ink(task, 15.5f, x + 1, 385, 430, 0xf4ead200 | (u32)(a * 235), LEFT, ITALIC);
 }
 static void draw_tip() {
-    extern std::string tip;
+    extern std::string tip; // first.cpp
     static std::string last;
     static float shown;
     if (!tip.empty()) last = tip;
@@ -1301,17 +1140,6 @@ static void draw_tip() {
     float size = 15.5f, w = text_width(last, size, TITLE) + 36, h = 30, x = (width - w) / 2, y = 16 - 14 * (1 - shown);
     ui_rect(x, y, w, h, faded(0xe3b25cff, shown), faded(0x8d5c1eff, shown)), ui_rect(x + 1.2f, y + 1.2f, w - 2.4f, h - 2.4f, faded(0x2a2117f0, shown), faded(0x17110af0, shown));
     gilt(last, size, x + w / 2, y + 20.5f, CENTER, shown);
-}
-static bool modern_draw(float in) {
-    if constexpr (!MODERN) return false;
-    if (paged()) scroll += (wish - scroll) * (1 - expf(-step_seconds * 16));
-    if (page == START) castle_start(in);
-    else if (page == PAUSE) castle_pause(in);
-    else if (page == OPTIONS) castle_options(in);
-    else if (page == LOAD) castle_load(in);
-    else if (page == ASK) castle_ask(in);
-    else return false;
-    return true;
 }
 void menu_draw() {
     bool shown = loading;
@@ -1324,7 +1152,7 @@ void menu_draw() {
     if (page == NONE) {
         ui_begin();
         draw_skip();
-        if constexpr (HP == 1) if (!game_menu_open() && !skipping()) draw_chapter(false), draw_tip();
+        if (!game_menu_open() && !skipping()) draw_chapter(false), draw_tip();
         scene_words();
         if constexpr (HP == 1) story_hints();
         aim_frame(), aim_draw();
@@ -1336,42 +1164,12 @@ void menu_draw() {
     build();
     float t = seconds() - opened, in = SDL_min(1.f, t * 5);
     ui_begin();
-    if (modern_draw(in)) return draw_pointer(), ui_end();
-    if (paged()) glide = 0;
-    if (page == START || page == LEVEL) {
-        shade_left();
-        draw_logo(26, 4, 200, in);
-        if (page == LEVEL) ui_text("How brave are you?", 22, LEFT_X, 246, LEFT, PALE);
-        for (int i = 0; i < (int)rows.size(); i++) {
-            Box b = row_box(i);
-            bool h = i == hot;
-            float size = h ? 27 : 24;
-            ui_text(rows[i].label, size, b.x + (h ? 6 : 0), b.y + 26, LEFT, h ? GOLD : PALE, h ? DEEP : 0xb9b4a8ff, BOLD);
-        }
-        Box b = row_box(hot);
-        glide += (b.y + 17 - glide) * (fabsf(glide - b.y) > 200 ? 1 : .25f); // it flies from row to row
-        butterfly(b.x - 21, glide, 32, spin());
-        ui_text(rows[hot].help, 13, LEFT_X, 456, LEFT, QUIET, 0, ITALIC);
-    } else if (page == ASK) {
-        ui_blur(.85f * in);
-        Box p = {width / 2.f - 190, 160, 380, 150};
-        ui_frame(p.x, p.y, p.w, p.h, .96f * in);
-        float y = p.y + 44;
-        for (auto &l : wrap(question, 17, p.w - 60)) ui_text(l, 17, width / 2.f, y, CENTER, PALE), y += 22;
-        for (int i = 0; i < 2; i++) {
-            Box b = row_box(i);
-            bool h = i == hot;
-            ui_text(rows[i].label, h ? 21 : 19, b.x + b.w / 2, b.y + 21, CENTER, h ? GOLD : PALE, h ? DEEP : 0, BOLD);
-            if (h) arrow(b.x + b.w / 2 - text_width(rows[i].label, 21, BOLD) / 2 - 18, b.y + 15, 20);
-        }
-    } else {
-        scroll += (wish - scroll) * SDL_min(1.f, step_seconds * 16);
-        static float dark = 120;
-        dark += ((staged() ? 246 : 120) - dark) * SDL_min(1.f, step_seconds * 12); // the figure belongs in the card, not behind the page
-        ui_blur(.9f * in), ui_rect(0, 0, width, 480, 0x04061c00 | (u32)(dark * in));
-        draw_bar(in), draw_list(in), draw_card(in);
-        if (!touch) draw_hints();
-    }
+    if (paged()) scroll += (wish - scroll) * (1 - expf(-step_seconds * 16));
+    if (page == PAUSE) castle_pause(in);
+    else if (page == OPTIONS) castle_options(in);
+    else if (page == LOAD) castle_load(in);
+    else if (page == ASK) castle_ask(in);
+    else castle_start(in);
     draw_pointer();
     ui_end();
 }
@@ -1398,7 +1196,7 @@ void menu_tick() { // before every picture
     u32 h = player(), now = obj(h, "Level");
     if (now && now != level) {
         level = now, playing = false, curtain = 0, apply();
-        if constexpr (HP == 1) name_chapter(titled ? "" : name_of(M32(obj(h, "XLevel") + 0x18)));
+        name_chapter(titled ? "" : HP == 1 ? name_of(M32(obj(h, "XLevel") + 0x18)) : text(now, "LevelEnterText"));
     }
     if (titled && h) {
         title_camera();

@@ -175,8 +175,7 @@ void touch_draw() {
     if (!touch) return;
     if (bool reads = HP == 1 && story_open(); reads || scene_on()) {
         if (reads || (SDL_GetTicks() < skip_until && !in_menu() && !skipping())) {
-            if constexpr (HP == 1) ui_rect(skip.x, skip.y, skip.w, skip.h, 0xe3b25cff, 0x8d5c1eff), ui_rect(skip.x + 1.2f, skip.y + 1.2f, skip.w - 2.4f, skip.h - 2.4f, 0x2a2117f0, 0x17110af0), ui_text("Skip \u203a", 16, skip.x + skip.w / 2, skip.y + 20.5f, CENTER, 0xfbe7b0ff, 0xc8953eff, TITLE);
-            else ui_frame(skip.x, skip.y, skip.w, skip.h, .92f), ui_text("Skip \u203a", 15, skip.x + skip.w / 2, skip.y + 20, CENTER, 0xffe9a8ff, 0xe0962aff, BOLD);
+            ui_rect(skip.x, skip.y, skip.w, skip.h, 0xe3b25cff, 0x8d5c1eff), ui_rect(skip.x + 1.2f, skip.y + 1.2f, skip.w - 2.4f, skip.h - 2.4f, 0x2a2117f0, 0x17110af0), ui_text("Skip \u203a", 16, skip.x + skip.w / 2, skip.y + 20.5f, CENTER, 0xfbe7b0ff, 0xc8953eff, TITLE);
         }
         return;
     }

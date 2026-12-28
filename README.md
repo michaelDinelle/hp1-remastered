@@ -71,7 +71,7 @@ Every key can be changed under *Options, Controls*.
 ## Good to know
 
 - **Mac:** macOS 11 or newer. All 40 levels open, and a script ran roughly through every chapter. Nobody has played the whole story by hand yet.
-- **iPad, iPhone:** iOS 16 or newer. IPAD_LINE
+- **iPad, iPhone:** iOS 16 or newer. Installed on an iPad Pro (M4), but not played there yet; never tried on an iPhone.
 - **Not tried yet:** a real controller. **Not made yet:** Windows.
 - **Something broke?** [Open an issue](../../issues) with the report from *Library/Application Support/Philosopher's Stone*.
 

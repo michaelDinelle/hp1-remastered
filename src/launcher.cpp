@@ -108,6 +108,16 @@ static u32 make_archive(Archive &&a) {
                 }
                 a.at += n;
             }));
+        put(7, METHOD((u32 o, u32 name) { // names, as text. The engine leaves them out: it relied on the original launcher, and a level one came back to had forgotten all
+                std::string n = M32(o + 0x14) ? name_at(name) : "";
+                u8 length = (u8)SDL_min(n.size(), 255ul), is = 0;
+                static u32 room = gmalloc(256);
+                M8(room) = length, guest_call(M32(archive_table + 4), {room, 1}, o), is = M8(room);
+                if (M32(o + 0x14)) memcpy(&M8(room), n.data(), is);
+                guest_call(M32(archive_table + 4), {room, is}, o);
+                if (M32(o + 0x10)) M32(name) = fname(std::string((const char *)&M8(room), is).c_str());
+                return o;
+            }));
         put(10, METHOD((u32 o) { return (u32)((Archive *)M64(o + 0x30))->at; }));
         put(11, METHOD((u32 o) { return (u32)((Archive *)M64(o + 0x30))->data.size(); }));
         put(12, METHOD((u32 o) -> u32 {
@@ -568,6 +578,8 @@ void launch(const std::string &command_line) {
         memcpy(&bits, &dt, 4);
         guest_call(tick, {bits}, engine);
         film_sound();
+        float work = (now_ns() - t) / 1e6f;
+        if (work > 25) logf_("slow picture: %.0f ms, %u ms after the start\n", work, ticks()); // seen as a stutter: a player's log tells where
         guest_call(rate, {}, engine);
         extern bool hidden;
         static double beat = getenv("COS_BEAT") ? atof(getenv("COS_BEAT")) : 0; // for tests
@@ -577,7 +589,7 @@ void launch(const std::string &command_line) {
                 Unlocked u;
                 SDL_DelayPrecise(left);
             }
-        if (static bool pace = getenv("COS_PACE"); pace) logf_("pace %.3f work %.3f\n", dt * 1000, (now_ns() - t) / 1e6);
+        if (static bool pace = getenv("COS_PACE"); pace) logf_("pace %.3f work %.3f\n", dt * 1000, work);
     }
     set("Core", "?GIsRunning@@3HA", 0);
     guest_call(core("?appPreExit@@YAXXZ"), {});

@@ -349,7 +349,7 @@ static void script() {
             float p[3] = {};
             int yaw = 0;
             sscanf(a, "%63s %63s", who, mesh), sscanf(a, "%*s %f %f %f %d", p, p + 1, p + 2, &yaw);
-            u32 m = *c == 'w' ? run(player(), "DynamicLoadObject", {{"ObjectName", 0, mesh}, {"ObjectClass", find_object("Class", "SkeletalMesh")}, {"MayFail", 1}}) : 0;
+            u32 m = *c == 'w' ? load_object("SkeletalMesh", mesh) : 0;
             std::vector<u32> all;
             each_object([&](u32 o) { if (is_a(o, who) && var(o, "Location") && obj(o, "XLevel") == obj(player(), "XLevel") && !flag(o, "bHidden")) all.push_back(o); });
             logf_("%s: %d of them, mesh %x\n", who, (int)all.size(), m);
@@ -364,6 +364,13 @@ static void script() {
                     M32(var(o, "Rotation") + 4) = yaw, M32(var(o, "DesiredRotation") + 4) = yaw;
                     break; // one of them is enough
                 }
+        }
+        else if (!strcmp(c, "moves")) { // moves HarryPotter.skdracoAnims: all there are in it
+            u32 m = load_object("Animation", a), all = export_addr("Core", "?Names@FName@@0V?$TArray@PAUFNameEntry@@@@A"), find = export_addr("Engine", "?GetAnimSeq@UAnimation@@UAEPAUFMeshAnimSeq@@VFName@@@Z");
+            logf_("moves of %s:", a);
+            for (u32 i = 0; m && i < M32(all + 4); i++) // of every word the engine knows
+                if (u32 w = M32(M32(all) + 4 * i); w && guest_call(find, {w}, m)) logf_(" %s", utf8(w + 0xc).c_str());
+            logf_("\n");
         }
         else if (!strcmp(c, "can")) { // can Draco Walk: does he know this move?
             char who[64] = {}, what[64] = {};

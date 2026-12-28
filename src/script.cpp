@@ -124,13 +124,19 @@ u32 run(u32 o, const char *function, std::initializer_list<Value> args) {
     return r;
 }
 
-void world_box(u32 o, float *box) { // least, most: a function of the engine's own reads what it is asked from a script
-    static u32 f = export_addr("Engine", "?execGetWorldCollisionBox@AActor@@QAEXAAUFFrame@@QAX@Z"), frame = gmalloc(64), code = gmalloc(4), to = gmalloc(64);
+// Functions of the engine's own read what they are asked from a script: this is one, just long enough.
+static void native(u32 o, const char *exec, std::initializer_list<u8> code, void *result = nullptr, u32 size = 0) {
+    static u32 frame = gmalloc(64), at = gmalloc(64), to = gmalloc(64);
     memset(&M8(frame), 0, 64), memset(&M8(to), 0, 64);
-    M8(code) = 0x27 /* true */, M8(code + 1) = 0x16 /* that is all */;
-    M32(frame + 8) = o, M32(frame + 0xc) = code;
-    guest_call(f, {frame, to}, o);
-    memcpy(box, &M8(to), 24);
+    std::copy(code.begin(), code.end(), &M8(at));
+    M32(frame + 8) = o, M32(frame + 0xc) = at;
+    guest_call(export_addr("Engine", exec), {frame, to}, o);
+    if (result) memcpy(result, &M8(to), size);
+}
+void world_box(u32 o, float *box) { native(o, "?execGetWorldCollisionBox@AActor@@QAEXAAUFFrame@@QAX@Z", {0x27 /* true */, 0x16 /* that is all */}, box, 24); }
+void loop_anim(u32 o, const char *move) {
+    u32 n = fname(move);
+    native(o, "?execLoopAnim@AActor@@QAEXAAUFFrame@@QAX@Z", {0x21 /* a name */, (u8)n, (u8)(n >> 8), (u8)(n >> 16), (u8)(n >> 24), 0xb, 0xb, 0xb, 0xb, 0xb /* the rest as usual */, 0x16});
 }
 
 // --- hooks ---

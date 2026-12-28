@@ -17,6 +17,7 @@ bool flag(u32 object, const char *name);
 u32 part(u32 object, const char *record, const char *member); // address of a member of a structure among its variables
 u32 state_of(u32 object); // the name of the state it is in, as fname() gives it
 void world_box(u32 actor, float *box); // the room it takes: least x y z, most x y z
+void loop_anim(u32 actor, const char *move); // again and again
 void each_actor(const std::function<void(u32)> &f); // everything in this level
 void set_flag(u32 object, const char *name, bool on);
 std::string text(u32 object, const char *name);

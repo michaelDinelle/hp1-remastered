@@ -1382,6 +1382,8 @@ void menu_tick() { // before every picture
         still = !titled && page == NONE && flag(book(), "bIsOpen") && is_a(obj(book(), "curPage"), "FEMainPage") && text(book(), "_URLToLoad").empty() ? still + 1 : 0;
         if (still > 2) still = 0, set_flag(book(), "bCameFromStoryBook", false), to_title();
     }
+    extern float stage_x;
+    if constexpr (MODERN) stage_x = (panel_w() + width - inset_right) / 2 / width;
     malfoid_stage(staged(), titled);
     hide_flat = titled || page == OPTIONS || (HP == 1 && page != NONE); // in the options you see the world change behind them
     if (u32 p = obj(book(), "curPage"); p && page == NONE && is_a(p, "FEInGamePage"))

@@ -5,7 +5,7 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import game as this
@@ -146,7 +146,22 @@ def second_title():
     save('title.png', c * (a / np.maximum(np.maximum(a, dark), 1e-3))[..., None], np.maximum(a, dark))
 
 
-first_pages() if LOOK['pages'] else None
+def pointer():
+    """The first game's arrow, 32 points wide in the original, in the same form and colours for today's screens."""
+    k = 32  # one line of the original's 480; then made four times smaller, for smooth edges
+    form = [(1, 1), (1, 15.2), (4.5, 12.3), (7.3, 18.6), (10.2, 17.3), (7.4, 11.2), (11.8, 10.9)]
+    i = Image.new('RGBA', (16 * k, 24 * k))
+    d = ImageDraw.Draw(i)
+    at = lambda points: [(x * k, y * k) for x, y in points]
+    line = lambda width, c: d.line(at([*form, form[0], form[1]]), c, round(width * k), 'curve')
+    line(1.7, (14, 18, 14, 255)), d.polygon(at(form), (246, 250, 244, 255))
+    d.polygon(at([(1.6, 2.4), form[6], (7.0, 10.6), form[4], (9.0, 17.3), (5.2, 10.2)]), (196, 226, 196, 255))  # its side in the shade
+    line(.55, (14, 18, 14, 255))
+    i.resize((128, 192), Image.LANCZOS).save(out / 'pointer.png')
+
+
+if LOOK['pages']:
+    first_pages(), pointer()
 first_title() if LOOK['pages'] else second_title()
 
 

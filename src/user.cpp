@@ -253,6 +253,10 @@ static void key(int v, bool on) {
         if (on) first_skip();
         return;
     }
+    if (HP == 1 && v == 27 && player()) { // Esc: our pause, not the game's
+        if (on) open_pause();
+        return;
+    }
     if (sent[v]) v = sent[v];
     bool was = down[v];
     down[v] = on;

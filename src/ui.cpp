@@ -10,7 +10,7 @@ extern GLuint canvas, canvas_color;
 GLuint picture_of(u32 texture, int &w, int &h); // render.cpp
 GLuint living_picture_of(u32 texture);
 
-static GLuint program, vao, vbo, u_mode, blur_fbo, blur_tex[2];
+static GLuint program, vao, vbo, u_mode, u_box, u_room, blur_fbo, blur_tex[2];
 struct Corner {
     float x, y, u, v;
     u32 c;
@@ -27,7 +27,7 @@ static void start() {
     program = glCreateProgram();
     glAttachShader(program, shader(GL_VERTEX_SHADER, GLSL R"(layout(location=0) in vec4 a; layout(location=1) in vec4 c; out vec2 uv; out vec4 color;
 void main() { gl_Position = vec4(a.xy, 0, 1); uv = a.zw; color = c.abgr; })"));
-    glAttachShader(program, shader(GL_FRAGMENT_SHADER, GLSL R"(uniform sampler2D t; uniform int mode; uniform vec2 dir; in vec2 uv; in vec4 color; out vec4 o;
+    glAttachShader(program, shader(GL_FRAGMENT_SHADER, GLSL R"(uniform sampler2D t; uniform int mode; uniform vec2 dir; uniform vec4 box, room; in vec2 uv; in vec4 color; out vec4 o;
 void main() {
     if (mode == 1) { // blur along dir
         const float w[5] = float[](.227, .195, .122, .054, .016);
@@ -35,12 +35,21 @@ void main() {
         for (int i = 1; i < 5; i++) o += (texture(t, uv + dir * float(i)) + texture(t, uv - dir * float(i))) * w[i];
         return;
     }
+    if (mode > 2) { // 3: a box with round corners, box = its size, the radius, the thickness of its line; 4: glass, room = the window
+        vec2 p = abs((uv - .5) * box.xy) - box.xy * .5 + box.z;
+        float d = length(max(p, 0.)) + min(max(p.x, p.y), 0.) - box.z, a = clamp(.5 - d, 0., 1.);
+        if (box.w > 0.) a *= clamp(.5 + d + box.w, 0., 1.);
+        o = color;
+        if (mode == 4) o = vec4(mix(texture(t, (gl_FragCoord.xy - room.xy) / room.zw).rgb, color.rgb, color.a), a);
+        else o.a *= a;
+        return;
+    }
     o = texture(t, uv) * color;
     if (mode == 2) o = vec4(pow(o.rgb, vec3(dir.x)), 1);
 })"));
     glLinkProgram(program), glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "t"), 0);
-    u_mode = glGetUniformLocation(program, "mode");
+    u_mode = glGetUniformLocation(program, "mode"), u_box = glGetUniformLocation(program, "box"), u_room = glGetUniformLocation(program, "room");
     glGenVertexArrays(1, &vao), glBindVertexArray(vao), glGenBuffers(1, &vbo), glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glEnableVertexAttribArray(0), glVertexAttribPointer(0, 4, GL_FLOAT, 0, sizeof(Corner), nullptr);
     glEnableVertexAttribArray(1), glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, 1, sizeof(Corner), (void *)16);
@@ -154,7 +163,8 @@ float ui_text(const std::string &s, float size, float x, float y, int align, Col
     Color shade = 0x000000ff & top;
     float d = SDL_max(size * .045f, .5f);
     x = roundf(x * l.by) / l.by, y = roundf(y * l.by) / l.by;
-    quad(l.p.id, x - pad + d, y - l.ascent / l.by + d, l.p.w / l.by, h, 0, 0, 1, 1, shade, shade);
+    if ((top >> 24) + (top >> 16 & 255) + (top >> 8 & 255) > 200) // dark letters on something bright have none
+        quad(l.p.id, x - pad + d, y - l.ascent / l.by + d, l.p.w / l.by, h, 0, 0, 1, 1, shade, shade);
     quad(l.p.id, x - pad, y - l.ascent / l.by, l.p.w / l.by, h, 0, 0, 1, 1, top, bottom);
     return w;
 }
@@ -173,16 +183,6 @@ std::vector<std::string> wrap(const std::string &s, float size, float w, int sty
     return o;
 }
 void ui_frame(float x, float y, float w, float h, float alpha, bool blue) {
-    if constexpr (HP == 1) { // a sheet of parchment: its torn edges keep their size, what is between them gives way
-        extern const Picture &our_picture(const char *);
-        const Picture &p = our_picture("sheet.png");
-        if (!p.id) return;
-        float k = SDL_min(1.f, h / 300), side = 92, c0 = side * 2 / p.w, r0 = side * 2 / p.h, m = SDL_min(side * k, SDL_min(w, h) / 2.2f);
-        float dx[] = {x, x + m, x + w - m, x + w}, dy[] = {y, y + m, y + h - m, y + h}, u[] = {0, c0, 1 - c0, 1}, v[] = {0, r0, 1 - r0, 1};
-        for (int i = 0; i < 3; i++)
-            for (int j = 0; j < 3; j++) ui_picture(p, dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j], 0xffffff00 | (u32)(alpha * 255), u[i], v[j], u[i + 1], v[j + 1]);
-        return;
-    }
     // HP2confirmload: a wooden frame of 244 x 124 with the night sky inside
     const Picture &p = picture("HP2_Menu.Icons.HP2confirmload");
     Color c = 0xffffff00 | (u32)(alpha * 255);
@@ -231,9 +231,8 @@ static void keep_world() { // before anything is drawn over it
     ui_begin();
 }
 void ui_world(float x, float y, float w, float h, float u0, float v0, float u1, float v1) { quad(small_world, x, y, w, h, u0, 1 - v0, u1, 1 - v1, ~0u, ~0u); }
-void ui_blur(float k) {
+void ui_focus() {
     keep_world();
-    if (k <= 0) return;
     int w = canvas_w / 4, h = canvas_h / 4;
     static int bw, bh;
     if (!blur_fbo) glGenFramebuffers(1, &blur_fbo), glGenTextures(2, blur_tex);
@@ -251,6 +250,18 @@ void ui_blur(float k) {
         quad(i ? blur_tex[!(i & 1)] : canvas_color, 0, 0, width, 480, 0, 1, 1, 0, ~0u, ~0u);
     }
     ui_begin();
+}
+static void box(int mode, float x, float y, float w, float h, float r, Color c, float line) {
+    float k = onto.h / 480.f;
+    glUniform1i(u_mode, mode), glUniform4f(u_box, w * k, h * k, SDL_min(r, SDL_min(w, h) / 2) * k, line * k), glUniform4f(u_room, onto.x, onto.y, onto.w, onto.h);
+    quad(mode == 4 ? blur_tex[1] : 0, x, y, w, h, 0, 0, 1, 1, c, c);
+    glUniform1i(u_mode, 0);
+}
+void ui_round(float x, float y, float w, float h, float r, Color c, float line) { box(3, x, y, w, h, r, c, line); }
+void ui_glass(float x, float y, float w, float h, float r, Color c) { box(4, x, y, w, h, r, c, 0); }
+void ui_blur(float k) {
+    ui_focus();
+    if (k <= 0) return;
     Color c = 0xb0b0c000 | (u32)(k * 255);
     quad(blur_tex[1], 0, 0, width, 480, 0, 1, 1, 0, c, c);
 }

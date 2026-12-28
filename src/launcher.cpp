@@ -43,7 +43,9 @@ static u32 make_malloc() {
 }
 
 // --- what it reports ---
+extern std::string bound_for; // menu.cpp
 static void report(const std::string &s) {
+    if (HP == 1 && s.compare(0, 10, "NextURL = ") == 0) bound_for = s.substr(10); // its loading screen has just been shown
     static bool show = getenv("COS_LOG");
     if (show) logf_("| %s\n", s.c_str());
 }

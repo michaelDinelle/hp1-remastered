@@ -19,7 +19,7 @@ struct Button {
     const char *picture;
     float u, v; // how much of the picture is the medallion
 };
-static Button b[BUTTONS] = {{0, 0, 0, false, HP == 1 ? "wand.png" : "HP2_Menu.Icons.HP2MenuWizardDuel", 1, 1}, {0, 0, 0, false, "jump.png", 1, 1},
+static Button b[BUTTONS] = {{0, 0, 0, false, HP == 1 ? "wand.png" : "HP2_Menu.Icons.HP2MenuWizardDuel", 1, 1}, {0, 0, 0, false, HP == 1 ? "leap.png" : "jump.png", 1, 1},
                             {0, 0, 0, false, "HP2_Menu.Icons.HP2WiggenwellPotion", 1, 1}, {0, 0, 0, false, HP == 1 ? "book.png" : "HP2_Menu.Icons.HP2CardFolio", HP == 1 ? 1 : .41f, HP == 1 ? 1 : .5f},
                             {0, 0, 0, false, "HP2_Menu.Icons.HP2Maps", 1, 1}};
 static float stick_x, stick_y, stick_r, knob_x, knob_y;
@@ -172,16 +172,20 @@ void touch_draw() {
     if (!touch) return;
     if (bool reads = HP == 1 && story_open(); reads || scene_on()) {
         if (reads || (SDL_GetTicks() < skip_until && !in_menu() && !skipping())) {
-            ui_frame(skip.x, skip.y, skip.w, skip.h, .92f);
-            ui_text("Skip \u203a", 15, skip.x + skip.w / 2, skip.y + 20, CENTER, 0xffe9a8ff, 0xe0962aff, BOLD);
+            if constexpr (HP == 1) ui_round(skip.x, skip.y, skip.w, skip.h, 15, 0x0d0b0eb0), ui_round(skip.x, skip.y, skip.w, skip.h, 15, 0xffffff60, 1), ui_text("Skip \u203a", 14, skip.x + skip.w / 2, skip.y + 20, CENTER, 0xffffffff, 0, SANS_BOLD);
+            else ui_frame(skip.x, skip.y, skip.w, skip.h, .92f), ui_text("Skip \u203a", 15, skip.x + skip.w / 2, skip.y + 20, CENTER, 0xffe9a8ff, 0xe0962aff, BOLD);
         }
         return;
     }
     if (in_menu()) return;
     extern const Picture &our_picture(const char *);
     float r = stick_r * 1.09f, n = stick_r * .42f;
+    if constexpr (HP == 1) {
+        ui_round(stick_x - r, stick_y - r, 2 * r, 2 * r, r, held ? 0x0d0b0e70 : 0x0d0b0e50), ui_round(stick_x - r, stick_y - r, 2 * r, 2 * r, r, held ? 0xffffff90 : 0xffffff50, 1.2f);
+        ui_round(stick_x + knob_x - n, stick_y + knob_y - n, 2 * n, 2 * n, n, held ? 0xffffffe8 : 0xffffff90);
+    } else
     ui_picture(our_picture("stick-ring.png"), stick_x - r, stick_y - r, 2 * r, 2 * r, held ? 0xffffffe0 : 0xffffff90);
-    ui_picture(our_picture("stick-knob.png"), stick_x + knob_x - n, stick_y + knob_y - n, 2 * n, 2 * n, held ? 0xffffffff : 0xffffffb0);
+    if constexpr (HP == 2) ui_picture(our_picture("stick-knob.png"), stick_x + knob_x - n, stick_y + knob_y - n, 2 * n, 2 * n, held ? 0xffffffff : 0xffffffb0);
     for (const Button &k : b) {
         if (k.r <= 0) continue;
         const char *n = k.picture;
@@ -191,6 +195,12 @@ void touch_draw() {
         const Picture &p = own ? our_picture(n) : picture(n);
         float s = k.r * (k.down ? .93f : 1);
         Color c = k.down ? 0xffffffff : 0xffffffc8;
+        if constexpr (HP == 1) {
+            ui_round(k.x - s, k.y - s, 2 * s, 2 * s, s, k.down ? 0xf0c56ae0 : 0x0d0b0e80), ui_round(k.x - s, k.y - s, 2 * s, 2 * s, s, k.down ? 0xf0c56aff : 0xffffff60, 1.2f);
+            float q = s * 1.1f;
+            ui_picture(p, k.x - q / 2, k.y - q / 2, q, q, k.down ? 0x1a1408ff : 0xffffffe8);
+            continue;
+        }
         ui_picture(our_picture("medallion.png"), k.x - s, k.y - s, 2 * s, 2 * s, c);
         float q = own ? s * 1.16f : k.v < 1 ? s * 1.15f / k.v : s * 1.9f;
         ui_picture(p, k.x - q / 2 * k.u, k.y - q / 2 * k.v, q * k.u, q * k.v, c, 0, 0, k.u, k.v);

@@ -9,7 +9,7 @@ const Picture &picture(const char *name);     // from the game: "HP2_Menu.Icons.
 Picture make_picture(const void *rgba, int w, int h, bool sharp = false);
 void drop_picture(Picture &p);
 enum { LEFT, CENTER, RIGHT };
-enum { BOOK, BOLD, ITALIC, TITLE };           // styles of letters
+enum { BOOK, BOLD, ITALIC, TITLE, PAGE, SANS, SANS_BOLD }; // styles of letters
 typedef u32 Color;                            // 0xRRGGBBAA
 void ui_onto(unsigned fbo, int x, int y, int w, int h); // where it all goes: the window itself, at its full sharpness
 float ui_fineness();                                       // points there for each of our units
@@ -27,6 +27,9 @@ std::vector<std::string> wrap(const std::string &s, float size, float w, int sty
 void ui_frame(float x, float y, float w, float h, float alpha = 1, bool blue = false); // the game's gold wood with night sky, or blue paper, inside
 void ui_clip(float x = 0, float y = 0, float w = 0, float h = 0); // only inside this; nothing: everywhere again
 void ui_world(float x, float y, float w, float h, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1); // the game itself, small, as it looks now, or a part of it
+void ui_round(float x, float y, float w, float h, float r, Color fill, float line = 0); // a box with round corners; LINE: only its edge, so thick
+void ui_glass(float x, float y, float w, float h, float r, Color tint);                // the same, and the world behind it is out of focus
+void ui_focus();                              // before ui_glass, once a picture
 void ui_blur(float amount);                   // the game's picture behind everything goes soft and dark
 
 // letters.mm

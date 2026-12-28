@@ -15,6 +15,7 @@ std::string game_text(const char *file, const std::string &key); // launcher.cpp
 void menu_draw();                       // once per picture, after the game's own drawing
 void open_start();                      // the title
 void open_options();
+void open_pause();                      // the first game's; the second has a page of its own
 void open_load();
 void open_leave();
 void saved(const std::string &file);    // the game has just written a saved game

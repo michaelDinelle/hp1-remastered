@@ -569,9 +569,10 @@ REPLACE(ren_Flush, (u32, u32) {
     now = {};
 })
 REPLACE(ren_Exec, (u32 o, u32 cmd, u32 ar) -> u32 { return 0; })
+static bool mute; // nothing flat any more in this picture
 static bool blind; // nothing is painted while a scene is skipped: the last picture stays
 REPLACE(ren_Lock, (u32 o, Plane fscale, Plane fog, Plane clear, u32 flags, u32 hit, u32 hit_size) {
-    blind = skipping();
+    blind = skipping(), mute = false;
     flash_scale = fscale, flash_fog = fog;
     wide_frame();
     size_canvas();
@@ -767,7 +768,7 @@ void flat(float x, float y, float w, float h, u32 color);
 // The first game's pages come in six pieces for 640 x 480. tools/skin.py has painted them as wide as the screen: with the
 // first piece comes the whole page, with the others nothing.
 static bool wide_page(u32 frame, u32 info, float z) {
-    static const char *pages[][2] = {{"HPStoryTextureBackground", "page-story.png"}, {"HPLevelInfoBackground", "page-level.png"}, {"FEReportBackTexture", "page-report.png"},
+    static const char *pages[][2] = {{"HPStoryTextureBackground", "page-story.png"}, {"HPLevelInfoBackground", ""},
                                      {"FEFolioBackTexture", "page-folio.png"}, {"FEFolioHarryTexture", "page-harry.png"}, {"FEQuidBackTexture", "page-quidditch.png"}, {"FEBookTexture", nullptr}};
     static std::unordered_map<u32, int> known; // by name. 0: none of them; else page and piece
     if (width <= 640 || old_look) return false;
@@ -779,6 +780,7 @@ static bool wide_page(u32 frame, u32 info, float z) {
     const char *file = pages[i->second / 10][1];
     if (i->second % 10 != 1) return true;
     extern const Picture &our_picture(const char *);
+    if (file && !*file) return mute = true, flat(0, 0, width, 480, 0xff000000), true; // a level is loading: menu.cpp says where
     if (!file) return flat(0, 0, width, 480, 0xff060304), true; // the open book, under the story's sheet
     State s;
     s.tex[0] = our_picture(file).id, s.flags = 0;
@@ -792,7 +794,7 @@ REPLACE(ren_DrawTile, (u32 o, u32 frame, u32 info, float x, float y, float xl, f
                        float z, Plane color, Plane fog, u32 flags) {
     if (tiles_off() || blind) return;
     if (z <= 1.01f && !near_things.empty()) draw_near(); // now comes what is flat on the screen
-    if (HP == 1 && wide_page(frame, info, z)) return;
+    if (HP == 1 && (mute || wide_page(frame, info, z))) return;
     y += nudge_y;
     if (in_corner) x += x + xl / 2 < width * .4f ? inset_left : x + xl / 2 > width * .6f ? -inset_right : 0;
     float real_x = x + shift_x, real_xl = xl;

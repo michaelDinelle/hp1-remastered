@@ -61,17 +61,13 @@ rim = np.asarray(flat.filter(ImageFilter.MaxFilter(37)).filter(ImageFilter.Gauss
 save('jump.png', gold(-dx / n, -dy / n, 1 / n) * a[..., None] + np.array([34, 16, 6]) * (1 - a[..., None]), rim, 256)
 
 
-# the signs of the first game, which has none of its own: a wand with its spark, and an open book
+# the signs of the first game: flat and white, for glass
 def sign(name, draw):
     flat = Image.new('L', (big, big))
     draw(ImageDraw.Draw(flat))
     flat = flat.filter(ImageFilter.GaussianBlur(7)).point(lambda v: 255 * (v > 127))
-    h = sum(np.asarray(flat.filter(ImageFilter.GaussianBlur(k)), float) / 255 for k in (9, 18, 34)) / 3
-    dy, dx = np.gradient(h * 62)
-    n = np.sqrt(dx ** 2 + dy ** 2 + 1)
     a = np.asarray(flat.filter(ImageFilter.GaussianBlur(1.5)), float) / 255
-    rim = np.asarray(flat.filter(ImageFilter.MaxFilter(37)).filter(ImageFilter.GaussianBlur(4)), float) / 255
-    save(name, gold(-dx / n, -dy / n, 1 / n) * a[..., None] + np.array([34, 16, 6]) * (1 - a[..., None]), rim, 256)
+    save(name, np.full((big, big, 3), 255.), a, 256)
 
 
 def star(d, x, y, r, thin=.2):
@@ -103,5 +99,12 @@ def dash(d):  # and flies
         d.polygon([(x, 220), (x + 130, 220), (x + 330 - 120, 512), (x + 130, 804), (x, 804), (x + 80, 512)], fill=255)
 
 
-for name, draw in {'wand': wand, 'book': book, 'halt': halt, 'dash': dash}.items():
+def leap(d):  # a jump: up, off the ground
+    d.line([(250, 560), (512, 270), (774, 560)], fill=255, width=104, joint='curve')
+    for x, y in ((250, 560), (774, 560)):
+        d.ellipse((x - 52, y - 52, x + 52, y + 52), fill=255)
+    d.rounded_rectangle((300, 730, 724, 820), 45, fill=255)
+
+
+for name, draw in {'leap': leap, 'wand': wand, 'book': book, 'halt': halt, 'dash': dash}.items():
     sign(name + '.png', draw)

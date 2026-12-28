@@ -161,7 +161,7 @@ void init_first() {
     for (auto [f, c] : {std::pair{"DrawHudItems", "HPHud"}, {"DrawHealth", "HPHud"}, {"DrawCountdown", "HPHud"}, {"DrawEnemyHealth", "HPHud"}})
         hook(f, c, [](Call &k) { // clear of notches and round corners
             bool was = in_corner;
-            in_corner = true, no_flat(flag(console(), "bNoDrawWorld")); // not alone on a black screen
+            in_corner = true, no_flat(flag(console(), "bNoDrawWorld") || real(obj(player(), "Level"), "TimeSeconds") < .4f); // not alone on a black screen
             k.go();
             in_corner = was, no_flat(false);
         });

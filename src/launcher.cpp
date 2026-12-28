@@ -270,6 +270,22 @@ static void parse(Ini &ini, const std::vector<u8> &d) {
         }
     }
 }
+static void modern_keys(Ini &f) { // once: today's hands are on W A S D. Afterwards they are the player's own
+    static const Section keys = {{"W", "MoveForward | Button bBroomPitchUp"}, {"S", "MoveBackward | Button bBroomPitchDown"},
+                                 {"A", "RotLeft | StrafeLeft | Button bBroomYawLeft"}, {"D", "RotRight | StrafeRight | Button bBroomYawRight"},
+                                 {"Space", "Jump | Button bBroomBoost"}, {"Shift", "Button bBroomBrake"}, {"Enter", ""}, {"Z", ""}};
+    for (auto &[name, s] : f.sections)
+        if (same(name, "Remaster")) return;
+    for (auto &[name, s] : f.sections) {
+        if (!same(name, "Engine.Input")) continue;
+        for (auto &k : keys) {
+            auto i = std::find_if(s.begin(), s.end(), [&](auto &x) { return same(x.first, k.first); });
+            i == s.end() ? s.push_back(k) : void(i->second = k.second);
+        }
+        f.sections.push_back({"Remaster", {{"Keys", "1"}}}), f.changed = true;
+        return;
+    }
+}
 static Ini *ini(u32 o, u32 name, bool make = false) {
     Config &c = configs[o];
     std::string n = name ? utf8(name) : c.system;
@@ -286,6 +302,7 @@ static Ini *ini(u32 o, u32 name, bool make = false) {
         bool there = read_file(f.path, d);
         if (there) parse(f, d);
         else if (!make) return nullptr;
+        if (HP == 1 && key.size() > 9 && !key.compare(key.size() - 9, 9, "/user.ini")) modern_keys(f);
         i = c.files.emplace(key, f).first;
     }
     return &i->second;
@@ -480,7 +497,8 @@ void console(const char *command) { // as if typed in: the game's own commands a
 float step_seconds = 1 / 60.f;
 static float even(float real) {
     static float usual, owed;
-    if (filming() || skipping()) return real;
+    if (filming()) return real;
+    if (skipping()) return HP == 1 ? 1 / 30.f : real; // it has no other hurry
     if (real > .07f || usual == 0) return usual = SDL_min(real, 1 / 60.f), owed = 0, real; // a level was loading
     usual += (real - usual) * .06f, owed += real - usual;
     float back = SDL_clamp(owed * .08f, usual * -.12f, usual * .12f);

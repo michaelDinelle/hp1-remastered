@@ -36,6 +36,24 @@ u32 var(u32 o, const char *name, u32 *mask) {
     if (mask) *mask = M32(p + P_Mask);
     return o + M32(p + P_Offset);
 }
+u32 part(u32 o, const char *record, const char *member) {
+    u32 p = o ? find_field(class_of(o), record) : 0, m = p ? find_field(M32(p + P_Mask) /* here: which structure */, member) : 0;
+    return m ? o + M32(p + P_Offset) + M32(m + P_Offset) : 0;
+}
+u32 state_of(u32 o) {
+    u32 frame = o ? M32(o + 0xc) : 0, node = frame ? M32(frame + 0x1c) : 0;
+    return node ? M32(node + O_Name) : 0;
+}
+void each_actor(const std::function<void(u32)> &f) {
+    static u32 at; // where a level keeps its list: its first actor is the LevelInfo
+    u32 level = obj(player(), "XLevel"), info = obj(player(), "Level");
+    if (!level) return;
+    for (u32 o = 0x28; !at && o < 0x60; o += 4)
+        if (u32 d = M32(level + o); d > 0x10000 && d < 0xf0000000 && M32(d) == info) at = o;
+    if (!at) return;
+    for (u32 i = 0, n = M32(level + at + 4); i < n; i++)
+        if (u32 a = M32(M32(level + at) + 4 * i)) f(a);
+}
 bool flag(u32 o, const char *name) {
     u32 m = 0, a = var(o, name, &m);
     return a && M32(a) & m;
@@ -93,6 +111,15 @@ u32 run(u32 o, const char *function, std::initializer_list<Value> args) {
     for (u32 s : strings) gfree(M32(s));
     gfree(room);
     return r;
+}
+
+void world_box(u32 o, float *box) { // least, most: a function of the engine's own reads what it is asked from a script
+    static u32 f = export_addr("Engine", "?execGetWorldCollisionBox@AActor@@QAEXAAUFFrame@@QAX@Z"), frame = gmalloc(64), code = gmalloc(4), to = gmalloc(64);
+    memset(&M8(frame), 0, 64), memset(&M8(to), 0, 64);
+    M8(code) = 0x27 /* true */, M8(code + 1) = 0x16 /* that is all */;
+    M32(frame + 8) = o, M32(frame + 0xc) = code;
+    guest_call(f, {frame, to}, o);
+    memcpy(box, &M8(to), 24);
 }
 
 // --- hooks ---

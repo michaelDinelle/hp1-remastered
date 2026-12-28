@@ -138,6 +138,10 @@ def from_open_disc(disc, to):
         shutil.copytree(disc / (d if (disc / d).exists() else d.lower()), to / d, ignore=shutil.ignore_patterns('0', '1', '2', 'wavs'))
         if (disc / d / '0').is_dir():
             shutil.copytree(disc / d / '0', to / d, dirs_exist_ok=True)
+    for f in [*to.glob('*/*.*')]:  # the British texts, voices and pictures take the place of the American ones
+        if '.eng' in (kind := f.suffix.lower()):
+            other = next((o for o in f.parent.iterdir() if o.name.lower() == f.stem.lower() + {'.eng': '.int'}.get(kind, '.' + kind[5:])), None)
+            f.replace(other or f.with_suffix({'.eng': '.int'}.get(kind, '.' + kind[5:])))
 
 
 def from_disc(disc, tmp, to):

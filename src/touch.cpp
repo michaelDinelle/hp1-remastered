@@ -1,4 +1,5 @@
 #include "touch.h"
+#include "aim.h"
 #include "menu.h"
 #include "script.h"
 #include "ui.h"
@@ -42,9 +43,9 @@ static void push(const Finger &f) {
     knob_x = x * k, knob_y = y * k;
     play_stick(knob_x / stick_r, -knob_y / stick_r);
 }
-static void press(int i, bool on) {
+static void press(int i, bool on, bool tapped = false) {
     b[i].down = on;
-    if (i == B_CAST) play_button(0, on);
+    if (i == B_CAST) on ? play_button(0, true) : aim_let(tapped);
     if (i == B_JUMP) play_button(1, on);
     if (i == B_POTION) play_key(32, on);
     if (i == B_MAP) play_key(9, on);
@@ -52,7 +53,7 @@ static void press(int i, bool on) {
 }
 static void let_go(const Finger &f) {
     if (f.role == STICK) held = false, knob_x = knob_y = 0, play_stick(0, 0);
-    if (f.role >= 0 && b[f.role].down) press(f.role, false);
+    if (f.role >= 0 && b[f.role].down) press(f.role, false, SDL_GetTicks() - f.since < 260 && !f.moved);
 }
 bool looking() { return std::any_of(fingers.begin(), fingers.end(), [](const Finger &f) { return f.role == LOOK && f.moved; }); }
 static bool in_menu() { return menu_open() || game_menu_open() || shopping(); }
@@ -109,6 +110,7 @@ void touch_event(const SDL_Event &e) {
         if (ours) menu_click(false);
         else if (!f.moved) clicks.push_back({now + 50, true}), clicks.push_back({now + 120, false}); // the book believes a click only where its pointer has been
     }
+    if (f.role == LOOK && !f.moved && now - f.since < 320) aim_tap(x, y); // on a thing itself
     let_go(f);
     fingers.erase(i);
 }

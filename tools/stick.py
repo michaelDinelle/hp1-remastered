@@ -35,6 +35,13 @@ z = np.sqrt(np.clip(1 - (r / .9) ** 2, 0, 1))
 save('stick-knob.png', gold(x / .9 * .8, y / .9 * .8, z * .8 + .2), np.clip((.9 - r) * N / 4 + .5, 0, 1), 256)
 
 
+# what a tap on the wand would hit: a star of light
+e = np.abs(x) ** .62 + np.abs(y) ** .62
+c, s = np.cos(np.pi / 4), np.sin(np.pi / 4)
+e2 = np.abs(x * c + y * s) ** .62 + np.abs(y * c - x * s) ** .62
+glow = np.clip(np.exp(-(e / .52) ** 3) + .55 * np.exp(-(e2 / .36) ** 3) + .3 * np.exp(-(r / .33) ** 2) + .55 * np.exp(-((r - .62) / .035) ** 2), 0, 1) * np.clip((1 - r) * 5, 0, 1)
+save('mark.png', np.array([255, 206, 84]) + (np.array([255, 253, 236]) - np.array([255, 206, 84])) * np.clip(glow * 1.5 - .5, 0, 1)[..., None], glow, 128)
+
 save('dot.png', np.full((N, N, 3), 255.), np.clip((.94 - r) * N / 4, 0, 1), 64)
 
 # a jump: off the ground, upwards

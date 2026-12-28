@@ -4,6 +4,8 @@
 #include "script.h"
 #include "menu.h"
 #include "touch.h"
+#include "aim.h"
+#include "first.h"
 #include <deque>
 #include <functional>
 #include <map>
@@ -184,6 +186,7 @@ static void move(double x, double y);
 static std::deque<std::pair<u64, int>> soon; // things to let go of in a moment
 static void press_for_a_moment(int which) { button(which, true), soon.push_back({now_ns() + 60000000, which}); }
 static void key(int v, bool on);
+bool scene_on();
 void tap_key(int v) { key(v, true), soon.push_back({now_ns() + 90000000, 1000 + v}); } // the game looks once a picture: a key must stay down for some
 
 // The game's own menus know only the mouse: arrows carry its pointer to the next button that way, Enter presses.
@@ -244,6 +247,10 @@ static void key(int v, bool on) {
             for (auto &a : as_arrows)
                 if (v == a[0]) sent[v] = a[1];
         if (shopping() && (v == 13 || v == 27)) return answer(v == 13);
+    }
+    if (HP == 1 && v == 13 && scene_on()) { // Enter ends a scene
+        if (on) first_skip();
+        return;
     }
     if (sent[v]) v = sent[v];
     bool was = down[v];
@@ -308,7 +315,7 @@ static void script() {
         else if (!strcmp(c, "release")) key(x, false);
         else if (!strcmp(c, "click")) button(x, true), up.push_back({t + 80000000, -x - 1});
         else if (!strcmp(c, "hold") || !strcmp(c, "let")) button(x, *c == 'h');
-        else if (!strcmp(c, "mouse")) move(mouse_x + x, mouse_y + y);
+        else if (!strcmp(c, "mouse")) play_look(x, y);
         else if (!strcmp(c, "at")) move(x, y);
         else if (!strcmp(c, "text")) for (; *a; a++) post(focus, WM_CHAR, *a, 1);
         else if (!strcmp(c, "exec")) console(a);
@@ -434,25 +441,30 @@ void play_stick(float x, float y) {
         if (want[i] != down_now[i]) key(keys[i], down_now[i] = want[i]);
     stick_x = go ? x / l : 0, stick_y = go ? y / l : 0, by_thumb = touch;
 }
-bool looking(); // touch.cpp: another finger turns the view
+bool play_way(float &x, float &y) { return x = stick_x, y = stick_y, x || y; }
 void init_steps() {
-    hook("PlayerInput", "harry", [](Call &k) {
+    init_aim();
+    if constexpr (HP == 2) hook("PlayerInput", "harry", [](Call &k) {
         k.go();
         if ((!stick_x && !stick_y) || flying() || dueling()) return;
         u32 ahead = var(k.self, "aForward"), side = var(k.self, "aStrafe");
         float much = SDL_max(fabsf(F32(ahead)), fabsf(F32(side)));
         F32(ahead) = much * stick_y, F32(side) = much * stick_x;
         // With one thumb the view comes round by itself, or Harry would go sideways for ever.
-        if (u32 cam = obj(k.self, "Cam"); by_thumb && much > 0 && settings.center && !looking() && cam && M8(var(cam, "CameraMode")) == 3)
+        if (u32 cam = obj(k.self, "Cam"); by_thumb && much > 0 && settings.center && !looking() && !aiming() && cam && M8(var(cam, "CameraMode")) == 3)
             M32(var(cam, "rDestRotation") + 4) += (s32)(stick_x * (stick_y < -.5f ? .35f : 1) * 62 * step_seconds * 65536 / 360);
     });
 }
-void play_look(float dx, float dy) { move(mouse_x + dx, mouse_y + dy); }
+void play_look(float dx, float dy) { // the hand turns the view
+    if (aiming()) aim_moved();
+    if (HP == 1 && !menu_open() && first_free()) first_look(dx, dy);
+    else move(mouse_x + dx, mouse_y + dy);
+}
 void play_point(float x, float y) { move(x, y); }
 bool scene_on() { // a scene has the camera, and the player has none of Harry
     u32 h = player();
     if (!h || menu_open()) return false;
-    return flag(console(), "bFastForwarding") || flag(h, "bIsCaptured") || film_borders();
+    return skipping() || flag(h, "bIsCaptured") || film_borders();
 }
 // A controller plays the keys and the mouse.
 static SDL_Gamepad *pad;
@@ -484,7 +496,7 @@ static void pad_sticks() {
     float x = axis(SDL_GAMEPAD_AXIS_LEFTX), y = -axis(SDL_GAMEPAD_AXIS_LEFTY), u = axis(SDL_GAMEPAD_AXIS_RIGHTX), v = axis(SDL_GAMEPAD_AXIS_RIGHTY);
     if (bool p = x || y; p || pushed) play_stick(x, y), pushed = p;
     if (bool t = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 9000; t != trigger) button(0, trigger = t);
-    if ((u || v) && !menu_open()) move(mouse_x + u * fabsf(u) * 1100 * dt, mouse_y + v * fabsf(v) * 750 * dt);
+    if ((u || v) && !menu_open()) play_look(u * fabsf(u) * 1100 * dt, v * fabsf(v) * 750 * dt);
 }
 static bool away;
 static bool over_window(float &x, float &y) { // asks the screen: SDL knows of no mouse in the window until it moves
@@ -548,7 +560,7 @@ static void pump() {
             by_pad = false;
             float x = e.motion.x, y = e.motion.y;
             to_picture(x, y);
-            if (SDL_GetWindowRelativeMouseMode(window)) move(mouse_x + e.motion.xrel, mouse_y + e.motion.yrel);
+            if (SDL_GetWindowRelativeMouseMode(window)) play_look(e.motion.xrel, e.motion.yrel);
             else move(x, y);
             break;
         }

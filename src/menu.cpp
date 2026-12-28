@@ -978,7 +978,6 @@ void menu_tick() { // before every picture
     if (static bool track = getenv("COS_TRACK"); track && h && HP == 2 && obj(h, "Cam")) { // for tests: where Harry and the camera are, picture by picture
         u32 a = var(h, "Location"), b = var(obj(h, "Cam"), "Location"), v = var(h, "Velocity");
         logf_("track %.3f %.3f %.3f  %.3f %.3f %.3f  %.2f\n", F32(a), F32(a + 4), F32(a + 8), F32(b), F32(b + 4), F32(b + 8), hypotf(F32(v), F32(v + 4)));
-        extern float last_angle;
         u32 r = var(obj(h, "Cam"), "Rotation");
         u32 t = var(obj(obj(h, "Cam"), "CamTarget"), "Location");
         logf_("lens %.2f turned %d %d mode %d target %.2f %.2f %.2f drawn %.2f\n", last_angle, (s16)M32(r), (s16)M32(r + 4), M8(var(obj(h, "Cam"), "CameraMode")), F32(t), F32(t + 4), F32(t + 8), F32(a + 8) + F32(var(h, "PrePivot") + 8) + F32(var(h, "SavedPrePivotZ")));
